@@ -10,6 +10,8 @@ A single AIO data URL cannot route arbitrary external ZIPs. Kodi associates each
 
 Kodi records each installed repository add-on with its own ID as its origin, including AIO when it is installed from the bootstrap ZIP. A third-party repository subsequently exposes its own catalog and receives upstream updates to its listed add-ons. The repository add-on itself receives upstream updates if its own publisher lists newer copies of it. Some publishers require a manual reinstall when their repository add-on changes. Removing an entry from the AIO catalog only changes what AIO offers. Kodi keeps any already installed repository and its separate origin. [Kodi installer origin rules](https://github.com/xbmc/xbmc/blob/21.3-Omega/xbmc/addons/AddonInstaller.cpp#L823), [Kodi update selection](https://github.com/xbmc/xbmc/blob/21.3-Omega/xbmc/addons/AddonRepos.cpp#L200)
 
+Kodi 21.3 pins the bootstrap ZIP because its version differs from the latest version known for its own origin. When the catalog has refreshed, the user selects the latest AIO version once from **Versions**. This uses Kodi's native repository installer and clears the version pin when the latest package is installed. AIO keeps the one-time ZIP installation and uses the normal Kodi update policy for later releases. [Kodi version pinning](https://github.com/xbmc/xbmc/blob/21.3-Omega/xbmc/addons/AddonInstaller.cpp#L875), [Kodi Versions dialog](https://github.com/xbmc/xbmc/blob/21.3-Omega/xbmc/addons/gui/GUIDialogAddonInfo.cpp#L338)
+
 ## Configuration
 
 Edit [repositories.json](../repositories.json). Each entry has the following fields.

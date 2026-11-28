@@ -53,6 +53,6 @@ jobs:
         if: failure()
         run: |
           if [[ -f "$HOME/.kodi/temp/kodi.log" ]]; then
-              rg 'CRepository|ADDONS|Add[oO]nInstaller|addons\.xml|UpdateAddonRepos|repository\.dmnc' \
-                "$HOME/.kodi/temp/kodi.log" | awk '!/uses plain HTTP/' | tail -n 180
+              awk '/CRepository|ADDONS|Add[oO]nInstaller|addons\.xml|UpdateAddonRepos|repository\.dmnc/ &&
+                   !/uses plain HTTP/' "$HOME/.kodi/temp/kodi.log" | tail -n 180
           fi

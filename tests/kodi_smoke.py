@@ -11,7 +11,7 @@ from urllib.error import URLError
 from urllib.request import Request, urlopen
 import xml.etree.ElementTree as ET
 
-from tools.build import AIO_ID, BOOTSTRAP_NAME
+from tools.build import AIO_ID, BOOTSTRAP_NAME, NAME
 
 
 FIRST = "repository.dmnc.fixture-one"
@@ -44,17 +44,23 @@ def await_kodi(description, condition, timeout=40):
     raise RuntimeError(f"Timed out waiting for {description}")
 
 
-def select_zip_item(label):
-    labels = [f"Container(450).ListItemAbsolute({i}).Label" for i in range(16)]
+def select_item(label, controls):
+    items = {f"Container({control}).ListItemAbsolute({index}).Label": (control, index)
+             for control in controls for index in range(16)}
 
     def find():
-        values = rpc("XBMC.GetInfoLabels", labels=labels) or {}
-        return next(((i,) for i, item in enumerate(labels) if values.get(item) == label), None)
+        values = rpc("XBMC.GetInfoLabels", labels=list(items)) or {}
+        return next((position for item, position in items.items() if label == values.get(item)), None)
 
-    index, = await_kodi(f"ZIP dialog item {label}", find)
-    kodi_action(f"SetFocus(450,{index},absolute)")
+    control, index = await_kodi(f"Kodi list item {label}", find)
+    kodi_action(f"SetFocus({control},{index},absolute)")
     time.sleep(0.25)
     rpc("Input.Select")
+
+
+def wait_window(name):
+    query = f"Window.IsActive({name})"
+    await_kodi(f"{name} is active", lambda: rpc("XBMC.GetInfoBooleans", booleans=[query]) == {query: True})
 
 
 def prepare_profile(profile, source):
@@ -111,24 +117,29 @@ def aio_catalog(profile):
 
 def run_smoke(profile, fixtures):
     kodi_action("InstallFromZip")
-    select_zip_item(SOURCE_NAME)
-    select_zip_item(BOOTSTRAP_NAME)
+    select_item(SOURCE_NAME, (450,))
+    select_item(BOOTSTRAP_NAME, (450,))
     check_version(AIO_ID, "0.0.1")
     await_kodi("bootstrap origin recorded", lambda: database_query(
         profile, "SELECT origin FROM installed WHERE addonID = ?", AIO_ID) == [(AIO_ID,)])
-    await_kodi("bootstrap catalog refresh completed", lambda: database_query(
-        profile, "SELECT checksum FROM repo WHERE addonID = ? AND checksum <> ''", AIO_ID))
 
     def update(stage):
         (fixtures / "stage").write_text(f"{stage}\n", encoding="ascii")
         kodi_action("UpdateAddonRepos")
 
     update(1)
+    await_kodi("AIO sees the production package", lambda: AIO_ID in aio_catalog(profile))
+    # Kodi pins a fresh ZIP-installed repository. Choose its latest version in Kodi once.
+    kodi_action("ActivateWindow(AddonBrowser,addons://user/xbmc.addon.repository/)")
+    select_item(NAME, (50, 51, 52, 53, 54, 55, 500))
+    wait_window("addoninformation")
+    kodi_action("SendClick(14)")
+    wait_window("selectdialog")
+    rpc("Input.Select")
     check_version(AIO_ID, "1.0.0")
     await_kodi("fixture-one appears in AIO", lambda: FIRST in aio_catalog(profile))
     kodi_action(f"InstallAddon({FIRST})")
-    await_kodi("installation confirmation", lambda: rpc("XBMC.GetInfoBooleans", booleans=["Window.IsActive(yesnodialog)"])
-               == {"Window.IsActive(yesnodialog)": True})
+    wait_window("yesnodialog")
     kodi_action("SendClick(11)")
     check_version(FIRST, "1.0.0")
 

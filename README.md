@@ -8,7 +8,7 @@ The release instructions apply once the production distribution is available.
 
 1. Download the [bootstrap ZIP](https://git.io/aiorepo) to a location accessible from Kodi. The [direct GitHub download](https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/master/repository.dmnc.aio-repo.zip) is the same file.
 2. In Kodi, open the add-on browser and choose **Install from zip file**. Enable **Unknown sources** if Kodi asks, then select `repository.dmnc.aio-repo.zip`.
-3. Kodi initially installs DMNC AIO `0.0.1`. Let Kodi check for updates, or use **Check for updates** in the add-on browser. Confirm that DMNC AIO now shows `1.0.0` or newer. If the global setting is **Notify, but don't install updates**, approve the AIO update in Kodi.
+3. Use **Check for updates** in the add-on browser. Kodi 21.3 pins the newly installed bootstrap `0.0.1`. Open **My add-ons → Add-on repository → DMNC All-in-One Repository → Versions** and select the latest version offered by DMNC AIO (`1.0.0` for the first release). Kodi installs it from the self catalog. Later releases follow Kodi's normal add-on update settings.
 4. Choose **Install from repository → DMNC All-in-One Repository → Add-on repository**. Select the repository you want. Its own entry then appears separately under **Install from repository**.
 
 If you already have a pre-1.0 DMNC AIO installed, follow the [legacy migration](docs/migration.md). If you already have Netflix installed, review the [Netflix origin and version notes](docs/upstreams.md#netflix-exception) before selecting a different available version.
