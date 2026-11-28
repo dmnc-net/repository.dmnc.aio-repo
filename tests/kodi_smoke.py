@@ -114,6 +114,10 @@ def run_smoke(profile, fixtures):
     select_zip_item(SOURCE_NAME)
     select_zip_item(BOOTSTRAP_NAME)
     check_version(AIO_ID, "0.0.1")
+    await_kodi("bootstrap origin recorded", lambda: database_query(
+        profile, "SELECT origin FROM installed WHERE addonID = ?", AIO_ID) == [(AIO_ID,)])
+    await_kodi("bootstrap catalog refresh completed", lambda: database_query(
+        profile, "SELECT checksum FROM repo WHERE addonID = ? AND checksum <> ''", AIO_ID))
 
     def update(stage):
         (fixtures / "stage").write_text(f"{stage}\n", encoding="ascii")
@@ -154,6 +158,11 @@ def main():
             player = subprocess.Popen(["kodi", "--windowing=x11", "--debug"])
             await_kodi("Kodi JSON-RPC ready", lambda: rpc("JSONRPC.Ping") == "pong", timeout=60)
             run_smoke(profile, fixtures)
+        except RuntimeError:
+            for table in ("installed", "repo", "update_rules"):
+                print(table, database_query(profile, f"SELECT * FROM {table} WHERE addonID LIKE ?",
+                                            "repository.dmnc.%"), flush=True)
+            raise
         finally:
             server.terminate()
             server.wait(timeout=5)
