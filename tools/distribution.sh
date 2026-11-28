@@ -60,16 +60,21 @@ fi
 
 if [[ -n "${remote_sha:-}" ]]; then
     git worktree add --detach "$publish_tree" "$remote_sha"
-    git -C "$publish_tree" rm -r -- .
 else
     git worktree add --detach "$publish_tree" HEAD
-    git -C "$publish_tree" switch --orphan distribution
 fi
+git -C "$publish_tree" rm -qr -- .
 cp -a "$scratch/site/." "$publish_tree"
 git -C "$publish_tree" add --all
-if git -C "$publish_tree" diff --cached --quiet; then
-    echo "The distribution already matches the validated snapshot."
-    exit 0
+if [[ -n "${remote_sha:-}" ]]; then
+    if git -C "$publish_tree" diff --cached --quiet; then
+        echo "The distribution already matches the validated snapshot."
+        exit 0
+    fi
+    git -C "$publish_tree" commit -m "Publish validated Kodi distribution snapshot"
+    commit=$(git -C "$publish_tree" rev-parse HEAD)
+else
+    tree=$(git -C "$publish_tree" write-tree)
+    commit=$(git -C "$publish_tree" commit-tree "$tree" -m "Publish validated Kodi distribution snapshot")
 fi
-git -C "$publish_tree" commit -m "Publish validated Kodi distribution snapshot"
-git -C "$publish_tree" push origin "HEAD:$ref"
+git -C "$publish_tree" push origin "$commit:$ref"

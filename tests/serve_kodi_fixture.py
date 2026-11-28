@@ -20,7 +20,7 @@ def repository(addon_id, version, native):
     return root
 
 
-def fixtures(directory, base):
+def fixtures(directory, base, start_at_bootstrap=False):
     original_manifest = build.manifest
     responses = {}
     entries = []
@@ -63,7 +63,11 @@ def fixtures(directory, base):
             snapshot.update({Path(url.removeprefix(base)): data for url, data in responses.items()})
             previous = directory / f"stage-{stage}"
             build.write_snapshot(previous, snapshot)
-    (directory / "stage").write_text("1\n", encoding="ascii")
+            if stage == 1 and start_at_bootstrap:
+                empty = {Path(build.BOOTSTRAP_NAME): bootstrap_package}
+                build.write_catalog(empty, "self", [])
+                build.write_snapshot(directory / "stage-0", empty)
+    (directory / "stage").write_text("0\n" if start_at_bootstrap else "1\n", encoding="ascii")
 
 
 def main():
@@ -71,17 +75,18 @@ def main():
     parser.add_argument("directory", type=Path)
     parser.add_argument("--port", type=int, default=18081)
     parser.add_argument("--prepare-only", action="store_true")
+    parser.add_argument("--start-at-bootstrap", action="store_true")
     args = parser.parse_args()
     base = f"http://127.0.0.1:{args.port}/"
-    fixtures(args.directory, base)
+    fixtures(args.directory, base, args.start_at_bootstrap)
     if args.prepare_only:
         return
 
     class Handler(SimpleHTTPRequestHandler):
         def __init__(self, *arguments, **kwargs):
             stage = (args.directory / "stage").read_text(encoding="ascii").strip()
-            if stage not in {"1", "2", "3"}:
-                raise ValueError("Stage must be 1, 2 or 3")
+            if stage not in {"0", "1", "2", "3"}:
+                raise ValueError("Stage must be between 0 and 3")
             super().__init__(*arguments, directory=args.directory / f"stage-{stage}", **kwargs)
 
     print(f"Bootstrap fixture: {args.directory / 'stage-1' / build.BOOTSTRAP_NAME}", flush=True)
