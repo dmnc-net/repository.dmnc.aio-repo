@@ -1,16 +1,22 @@
-# All-in-one KODI 18/19 Repository selection
-#### repository.dmnc.aio-repo
+# DMNC All-in-One Repository
 
-![](repository.dmnc.aio-repo/icon.png)
+DMNC AIO is a curated Kodi repository for Kodi 21 Omega and later. It lists the Nokturno, Jellyfin, XBMC-Kodi CZ/SK, jurialmunkey, peno64 and OpenSubtitles.com repositories. The atrHusK Netflix video add-on is the explicit direct-add-on exception.
 
-Contains direct links to useful repos:
-* repository.CastagnaIT <sub><sup>Netflix</sup></sub>
-* repository.marcelveldt <sub><sup>Spotify and much more</sup></sub>
-* repository.emby.kodi <sub><sup>stable, beta</sup></sub>
-* repository.plexkodiconnect <sub><sup>stable, beta</sup></sub>
-* repository.linuxserver.docker <sub><sup>base, ext</sup></sub>
-* repository.beam.xbmc-addons
-* repository.hacky <sub><sup>Stream Cinema Community</sup></sub>
-* repository.xbmc-kodi.cz
+## Install
 
-ZIP installer: [https://git.io/aiorepo](https://git.io/aiorepo)
+The release instructions apply once the production distribution is available.
+
+1. Download the [bootstrap ZIP](https://git.io/aiorepo) to a location accessible from Kodi. The [direct GitHub download](https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/master/repository.dmnc.aio-repo.zip) is the same file.
+2. In Kodi, open the add-on browser and choose **Install from zip file**. Enable **Unknown sources** if Kodi asks, then select `repository.dmnc.aio-repo.zip`.
+3. Kodi initially installs DMNC AIO `0.0.1`. Let Kodi check for updates, or use **Check for updates** in the add-on browser. Confirm that DMNC AIO now shows `1.0.0` or newer. If the global setting is **Notify, but don't install updates**, approve the AIO update in Kodi.
+4. Choose **Install from repository → DMNC All-in-One Repository → Add-on repository**. Select the repository you want. Its own entry then appears separately under **Install from repository**.
+
+If you already have a pre-1.0 DMNC AIO installed, follow the [legacy migration](docs/migration.md). If you already have Netflix installed, review the [Netflix origin and version notes](docs/upstreams.md#netflix-exception) before selecting a different available version.
+
+## Maintenance
+
+- [Architecture, configuration and release procedure](docs/maintenance.md)
+- [Upstream packages and native update sources](docs/upstreams.md)
+- [Validation, Kodi smoke test and troubleshooting](docs/testing.md)
+
+The stable Git.io address and bootstrap filename are part of the installation contract. The ZIP in the repository root contains only AIO's bootstrap manifest. Kodi uses its native add-on updater for subsequent AIO releases. Third-party packages are downloaded from their publishers.

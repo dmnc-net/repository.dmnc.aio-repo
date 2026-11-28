@@ -1,0 +1,40 @@
+name: Publish Kodi distribution
+
+on:
+  workflow_dispatch:
+    inputs:
+      initialize:
+        description: Confirm this run creates the first production distribution
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kodi-production-distribution
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: kodi-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -v
+      - name: Commit and publish the validated static snapshot
+        env:
+          INITIALIZE_DISTRIBUTION: ${{ inputs.initialize }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          arguments=(publish)
+          if [[ "$INITIALIZE_DISTRIBUTION" == true ]]; then
+              arguments+=(--initial)
+          fi
+          bash tools/distribution.sh "${arguments[@]}"
