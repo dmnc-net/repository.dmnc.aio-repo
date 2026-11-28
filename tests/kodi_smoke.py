@@ -52,7 +52,13 @@ def select_item(label, controls):
         values = rpc("XBMC.GetInfoLabels", labels=list(items)) or {}
         return next((position for item, position in items.items() if label == values.get(item)), None)
 
-    control, index = await_kodi(f"Kodi list item {label}", find)
+    try:
+        control, index = await_kodi(f"Kodi list item {label}", find)
+    except RuntimeError:
+        context = ["System.CurrentWindow", "Container.FolderPath", "ListItem.Label"]
+        print("Kodi window", rpc("XBMC.GetInfoLabels", labels=context), flush=True)
+        print("Kodi list labels", rpc("XBMC.GetInfoLabels", labels=list(items)), flush=True)
+        raise
     kodi_action(f"SetFocus({control},{index},absolute)")
     time.sleep(0.25)
     rpc("Input.Select")
@@ -130,8 +136,12 @@ def run_smoke(profile, fixtures):
     update(1)
     await_kodi("AIO sees the production package", lambda: AIO_ID in aio_catalog(profile))
     # Kodi pins a fresh ZIP-installed repository. Choose its latest version in Kodi once.
-    kodi_action("ActivateWindow(AddonBrowser,addons://user/xbmc.addon.repository/)")
-    select_item(NAME, (50, 51, 52, 53, 54, 55, 500))
+    directory = "addons://user/xbmc.addon.repository/"
+    result = rpc("GUI.ActivateWindow", window="addonbrowser", parameters=[directory])
+    if result != "OK":
+        raise RuntimeError(f"Cannot open Kodi's installed repository list: {result}")
+    wait_window("addonbrowser")
+    select_item(NAME, (50, 52, 55))
     wait_window("addoninformation")
     kodi_action("SendClick(14)")
     wait_window("selectdialog")
