@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import signal
 import socket
 import sqlite3
@@ -11,17 +12,24 @@ import sys
 import tempfile
 import time
 from urllib.error import URLError
+from urllib.parse import unquote, urlsplit
 from urllib.request import Request, urlopen
 import xml.etree.ElementTree as ET
 
-from tools.build import AIO_ID, BOOTSTRAP_NAME, NETFLIX_ID
-from tools.kodi import kodi_version
+from tools.build import AIO_ID, BOOTSTRAP_NAME, NAME, NETFLIX_ID
+from tools.kodi import ZIP_LIMIT, fetch, kodi_version, sha256, zip_addon
 
 
 FIRST = "repository.dmnc.fixture-one"
 SECOND = "repository.dmnc.fixture-two"
 SOURCE_NAME = "DMNC smoke fixtures"
 RPC = "http://127.0.0.1:18082/jsonrpc"
+MANUAL_NETFLIX_VERSION = "1.23.5+matrix.1"
+MANUAL_NETFLIX_URL = (
+    "https://github.com/CastagnaIT/plugin.video.netflix/releases/download/v1.23.5/"
+    "plugin.video.netflix-1.23.5%2Bmatrix.1.zip"
+)
+MANUAL_NETFLIX_SHA256 = "5e91c9817bb8a16e82254c4c151929e2aa0064e7a6cf780902a46a825b4e541e"
 
 
 def kodi_action(action):
@@ -125,25 +133,44 @@ def repository_catalog(profile, repository_id=AIO_ID):
     """, repository_id)}
 
 
-def install_bootstrap(profile):
+def install_zip(filename):
     kodi_action("InstallFromZip")
     select_item(SOURCE_NAME, (450,))
-    select_item(BOOTSTRAP_NAME, (450,))
-    check_version(AIO_ID, "0.0.1")
+    select_item(filename, (450,))
+
+
+def window_active(window):
+    label = f"Window.IsActive({window})"
+    return rpc("XBMC.GetInfoBooleans", booleans=[label]) == {label: True}
+
+
+def open_repository_info(name):
+    rpc("Input.Back")
+    kodi_action("ActivateWindow(AddonBrowser,addons://user/)")
+    select_item("Add-on repository", (50, 52, 55))
+    select_item(name, (50, 52, 55))
+    await_kodi(f"Kodi information for {name}", lambda: window_active("addoninformation"))
+
+
+def install_bootstrap(profile):
+    install_zip(BOOTSTRAP_NAME)
     await_kodi("bootstrap origin recorded", lambda: database_query(
         profile, "SELECT origin FROM installed WHERE addonID = ?", AIO_ID) == [(AIO_ID,)])
+    request_until("Kodi sees AIO 1.0.0 in the catalog", lambda: database_query(profile, """
+        SELECT addons.version FROM addons
+        JOIN addonlinkrepo ON addons.id = addonlinkrepo.idAddon
+        JOIN repo ON repo.id = addonlinkrepo.idRepo
+        WHERE repo.addonID = ? AND addons.addonID = ?
+    """, AIO_ID, AIO_ID) == [("1.0.0",)])
+    check_version(AIO_ID, "0.0.1")
     await_kodi("Kodi pinned the bootstrap", lambda: database_query(
         profile, "SELECT updateRule FROM update_rules WHERE addonID = ?", AIO_ID) == [(2,)])
-
-
-def simulate_enabling_auto_update(profile, addon_id):
-    # Kodi is stopped. Clear only this add-on's PIN_OLD_VERSION in the
-    # disposable profile, equivalent to enabling Auto-update in add-on info.
-    with sqlite3.connect(addon_database(profile)) as connection:
-        deleted = connection.execute(
-            "DELETE FROM update_rules WHERE addonID = ? AND updateRule = 2", (addon_id,)).rowcount
-        if deleted != 1:
-            raise RuntimeError(f"Expected a version pin for {addon_id}")
+    open_repository_info(NAME)
+    kodi_action("SendClick(addoninformation,14)")
+    select_item("Version 1.0.0", (6, 3))
+    check_version(AIO_ID, "1.0.0")
+    await_kodi("Kodi cleared the bootstrap pin after Versions selection",
+               lambda: not database_query(profile, "SELECT updateRule FROM update_rules WHERE addonID = ?", AIO_ID))
 
 
 def publish_stage(fixtures, stage):
@@ -167,30 +194,19 @@ def request_until(description, condition, action="UpdateAddonRepos"):
     await_kodi(description, check, timeout=75)
 
 
-def install_first_repository(profile):
-    request_until("AIO sees the production package", lambda: AIO_ID in repository_catalog(profile))
-    check_version(AIO_ID, "1.0.0")
-    await_kodi("fixture-one appears in AIO", lambda: FIRST in repository_catalog(profile))
-    install_repository(FIRST, "1.0.0")
-    await_kodi("fixture-one origin recorded and version pinned", lambda: database_query(
-        profile, "SELECT origin FROM installed WHERE addonID = ?", FIRST) == [(FIRST,)]
-        and database_query(profile, "SELECT updateRule FROM update_rules WHERE addonID = ?", FIRST) == [(2,)])
-    if database_query(profile, "SELECT updateRule FROM update_rules WHERE addonID = ?", AIO_ID):
-        raise RuntimeError("Installing the current AIO version did not clear its version pin")
-
-
-def check_catalog_changes(profile, fixtures):
-    request_until("fixture-two appears in AIO", lambda: SECOND in repository_catalog(profile))
+def check_catalog_changes(profile, fixtures, expected):
+    publish_stage(fixtures, 2)
+    request_until("fixture-one appears in AIO", lambda: repository_catalog(profile) == expected | {FIRST})
     check_version(AIO_ID, "1.0.1")
-    check_version(FIRST, "1.0.1")
-    origin = database_query(profile, "SELECT origin FROM installed WHERE addonID = ?", FIRST)
-    if origin != [(FIRST,)]:
-        raise RuntimeError(f"External repository has the wrong origin: {origin}")
+    install_repository(FIRST, "1.0.0")
+    await_kodi("fixture-one uses its own origin", lambda: database_query(
+        profile, "SELECT origin FROM installed WHERE addonID = ?", FIRST) == [(FIRST,)])
 
     publish_stage(fixtures, 3)
-    request_until("fixture-one was removed from AIO", lambda: repository_catalog(profile) == {AIO_ID, SECOND})
+    request_until("fixture-one was removed from AIO",
+                  lambda: repository_catalog(profile) == expected | {SECOND})
     check_version(AIO_ID, "1.0.1")
-    check_version(FIRST, "1.0.1")
+    check_version(FIRST, "1.0.0")
 
 
 def install_repository(addon_id, version):
@@ -208,27 +224,89 @@ def install_repository(addon_id, version):
     check_version(addon_id, version)
 
 
-def check_live_repositories(profile, fixtures):
-    state = json.loads((fixtures / "stage-4/state.json").read_text(encoding="utf-8"))
-    expected = {AIO_ID, *state["upstreams"]}
-    publish_stage(fixtures, 4)
+def check_live_repositories(profile, upstreams):
+    expected = {AIO_ID, *upstreams}
     request_until("the live selection appears in AIO", lambda: repository_catalog(profile) == expected)
-    check_version(AIO_ID, state["version"])
-    for addon_id, upstream in state["upstreams"].items():
+    for addon_id, upstream in upstreams.items():
         if addon_id != NETFLIX_ID:
             install_repository(addon_id, kodi_version(upstream["version"]))
             await_kodi(f"{addon_id} uses its own origin", lambda: database_query(
                 profile, "SELECT origin FROM installed WHERE addonID = ?", addon_id) == [(addon_id,)])
     jellyfin = "repository.jellyfin.kodi"
-    if jellyfin in state["upstreams"]:
+    if jellyfin in upstreams:
         request_until("Kodi refreshed the installed Jellyfin repository",
                       lambda: "plugin.video.jellyfin" in repository_catalog(profile, jellyfin))
+    return expected
+
+
+def check_netflix_installation(profile, upstream):
+    install_repository(NETFLIX_ID, kodi_version(upstream["version"]))
+    await_kodi("Netflix uses the AIO origin", lambda: database_query(
+        profile, "SELECT origin FROM installed WHERE addonID = ?", NETFLIX_ID) == [(AIO_ID,)])
+    cached = profile / "addons" / "packages" / unquote(Path(urlsplit(upstream["url"]).path).name)
+    if sha256(cached.read_bytes()) != upstream["sha256"]:
+        raise RuntimeError("Kodi's Netflix package does not match the original release")
+    print("Kodi cached the byte-identical atrHusK release ZIP", flush=True)
+    manifest = ET.parse(profile / "addons" / NETFLIX_ID / "addon.xml").getroot()
+    for dependency in manifest.findall("requires/import"):
+        addon_id = dependency.get("addon")
+        if dependency.get("optional") == "true" or addon_id in {"xbmc.python", "xbmc.addon"}:
+            continue
+        details = rpc("Addons.GetAddonDetails", addonid=addon_id, properties=["version", "enabled"])
+        if not details or not details["addon"]["enabled"]:
+            raise RuntimeError(f"Missing enabled Netflix dependency: {addon_id}")
+        print(f"Resolved Netflix dependency {addon_id} {details['addon']['version']}", flush=True)
+
+
+def await_native_refresh(profile):
+    log = profile / "temp" / "kodi.log"
+    offset = log.stat().st_size
+
+    def finished():
+        with log.open("rb") as stream:
+            stream.seek(offset)
+            return b"CRepositoryUpdater: done." in stream.read()
+
+    request_until("Kodi completed a repository refresh", finished)
+
+
+def check_existing_netflix(profile, installers, fixtures, upstreams):
+    pkg = fetch(MANUAL_NETFLIX_URL, ZIP_LIMIT)
+    if sha256(pkg) != MANUAL_NETFLIX_SHA256 or zip_addon(pkg, NETFLIX_ID).get("version") != MANUAL_NETFLIX_VERSION:
+        raise RuntimeError("The original manual Netflix fixture has changed")
+    filename = unquote(Path(urlsplit(MANUAL_NETFLIX_URL).path).name)
+    installers.mkdir()
+    (installers / filename).write_bytes(pkg)
+    shutil.copyfile(fixtures / "stage-1" / BOOTSTRAP_NAME, installers / BOOTSTRAP_NAME)
+    prepare_profile(profile, installers)
+    player = start_player()
+    try:
+        await_kodi("Kodi ready for the manual Netflix scenario", lambda: rpc("JSONRPC.Ping") == "pong", timeout=60)
+        request_until("Kodi's official add-on catalog is available", lambda: repository_catalog(profile, "repository.xbmc.org"))
+        install_zip(filename)
+        check_version(NETFLIX_ID, MANUAL_NETFLIX_VERSION)
+        installation = database_query(profile, "SELECT origin, installDate, lastUpdated FROM installed WHERE addonID = ?",
+                                      NETFLIX_ID)
+        if len(installation) != 1 or installation[0][0]:
+            raise RuntimeError(f"Expected manual Netflix with no repository origin: {installation}")
+        install_bootstrap(profile)
+        request_until("AIO offers the newer Netflix release", lambda: repository_catalog(profile) == {AIO_ID, *upstreams})
+        await_native_refresh(profile)
+        check_version(NETFLIX_ID, MANUAL_NETFLIX_VERSION)
+        if database_query(profile, "SELECT origin, installDate, lastUpdated FROM installed WHERE addonID = ?",
+                          NETFLIX_ID) != installation:
+            raise RuntimeError("Kodi replaced or relinked the manual Netflix installation")
+        print("The existing manual Netflix version and empty origin were preserved", flush=True)
+    finally:
+        stop_player(player)
 
 
 def start_player():
     if not listeners_closed():
         raise RuntimeError("Kodi smoke test ports are already in use")
-    return subprocess.Popen(["kodi", "--windowing=x11", "--debug"], start_new_session=True)
+    env = os.environ.copy()
+    env.pop("DMNC_GITHUB_TOKEN", None)
+    return subprocess.Popen(["kodi", "--windowing=x11", "--debug"], start_new_session=True, env=env)
 
 
 def listeners_closed():
@@ -278,9 +356,9 @@ def main():
     profile = Path.home() / ".kodi"
     with tempfile.TemporaryDirectory(prefix="dmnc-kodi-smoke-") as directory:
         fixtures = Path(directory)
-        prepare_profile(profile, fixtures / "stage-0")
+        prepare_profile(profile, fixtures / "stage-1")
         server = subprocess.Popen([sys.executable, "-m", "tests.serve_kodi_fixture", directory,
-                                   "--start-at-bootstrap", "--live-upstreams"])
+                                   "--live-upstreams"])
         player = None
 
         def fixture_ready():
@@ -290,22 +368,18 @@ def main():
 
         try:
             await_kodi("fixture and live snapshot ready", fixture_ready, timeout=120)
+            upstreams = json.loads((fixtures / "stage-1/state.json").read_text(encoding="utf-8"))["upstreams"]
             player = start_player()
             await_kodi("Kodi JSON-RPC ready", lambda: rpc("JSONRPC.Ping") == "pong", timeout=60)
             install_bootstrap(profile)
+            expected = check_live_repositories(profile, upstreams)
+            check_netflix_installation(profile, upstreams[NETFLIX_ID])
+            check_catalog_changes(profile, fixtures, expected)
             stop_player(player)
-            simulate_enabling_auto_update(profile, AIO_ID)
+            player = None
+            profile.rename(fixtures / "first-profile")
             publish_stage(fixtures, 1)
-            player = start_player()
-            await_kodi("Kodi ready for the first update", lambda: rpc("JSONRPC.Ping") == "pong", timeout=60)
-            install_first_repository(profile)
-            stop_player(player)
-            simulate_enabling_auto_update(profile, FIRST)
-            publish_stage(fixtures, 2)
-            player = start_player()
-            await_kodi("Kodi ready for subsequent updates", lambda: rpc("JSONRPC.Ping") == "pong", timeout=60)
-            check_catalog_changes(profile, fixtures)
-            check_live_repositories(profile, fixtures)
+            check_existing_netflix(profile, fixtures / "manual-installers", fixtures, upstreams)
         except RuntimeError:
             for table in ("installed", "repo", "update_rules"):
                 print(table, database_query(profile, f"SELECT * FROM {table} WHERE addonID LIKE ?",
