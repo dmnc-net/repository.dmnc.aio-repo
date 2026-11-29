@@ -21,7 +21,7 @@
     {
       "id": "repository.jellyfin.kodi",
       "kind": "repository",
-      "enabled": false,
+      "enabled": true,
       "official": "https://kodi.jellyfin.org/",
       "source": {
         "type": "zip",

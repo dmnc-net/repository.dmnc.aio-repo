@@ -125,9 +125,9 @@ class HTTPSRedirect(HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def fetch(url, limit=XML_LIMIT):
+def fetch(url, limit=XML_LIMIT, *, user_agent="DMNC-AIO-build"):
     https_url(url)
-    request = Request(url, headers={"User-Agent": "DMNC-AIO-build", "Accept-Encoding": "identity"})
+    request = Request(url, headers={"User-Agent": user_agent, "Accept-Encoding": "identity"})
     if urlsplit(url).netloc == "api.github.com":
         token = os.environ.get("DMNC_GITHUB_TOKEN")
         if token:

@@ -37,9 +37,9 @@ def fixtures(directory, base, start_at_bootstrap=False, live_upstreams=False):
         entries.append(build.Entry(addon_id, "repository", True, root, {"type": "zip", "url": url},
                                    build.Route(root, "21.0.0")))
 
-    def fetch_bytes(url, limit):
+    def fetch_bytes(url, limit, **kwargs):
         if live_upstreams and not url.startswith(base):
-            return kodi.fetch(url, limit)
+            return kodi.fetch(url, limit, **kwargs)
         if url not in responses or len(responses[url]) > limit:
             raise kodi.BuildError(f"Missing fixture response: {url}")
         return responses[url]

@@ -1,6 +1,6 @@
 # DMNC All-in-One Repository
 
-DMNC AIO is a curated Kodi repository for Kodi 21 Omega and later. It lists the Nokturno, XBMC-Kodi CZ/SK, jurialmunkey, peno64 and OpenSubtitles.com repositories. The atrHusK Netflix video add-on is the explicit direct-add-on exception. The Jellyfin entry is disabled until the publisher provides a working repository ZIP. [Upstream status](docs/upstreams.md)
+DMNC AIO is a curated Kodi repository for Kodi 21 Omega and later. It lists the Nokturno, Jellyfin, XBMC-Kodi CZ/SK, jurialmunkey, peno64 and OpenSubtitles.com repositories. The atrHusK Netflix video add-on is the explicit direct-add-on exception. [Upstream status](docs/upstreams.md)
 
 ## Install
 

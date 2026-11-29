@@ -3,6 +3,7 @@
 import argparse
 from collections import defaultdict
 from dataclasses import asdict, dataclass
+from functools import partial
 import json
 from pathlib import Path
 import re
@@ -24,7 +25,8 @@ BOOTSTRAP_VERSION = "0.0.1"
 INITIAL_VERSION = "1.0.0"
 BOOTSTRAP_NAME = f"{AIO_ID}.zip"
 DISTRIBUTION_URL = f"https://raw.githubusercontent.com/dmnc-net/{AIO_ID}/distribution/"
-KODI_TARGETS = ("21.0.0", "21.3.0", "21.90.902")
+MIN_KODI_API = "21.0.0"
+KODI_CLIENT_VERSIONS = {"21.0.0": "21.0", "21.3.0": "21.3", "21.90.902": "22.0"}
 NETFLIX_ID = "plugin.video.netflix"
 NETFLIX_BASE = "https://github.com/atrHusK/plugin.video.netflix/releases/download/"
 NETFLIX_LATEST = "https://api.github.com/repos/atrHusK/plugin.video.netflix/releases/latest"
@@ -83,7 +85,7 @@ def route_from_json(value):
     https_url(data, directory=True)
     if not isinstance(minimum, str) or (maximum is not None and not isinstance(maximum, str)):
         raise BuildError("Compatibility versions must be strings")
-    if not in_range(minimum, KODI_TARGETS[0], maximum):
+    if not in_range(minimum, MIN_KODI_API, maximum):
         raise BuildError("Invalid Kodi compatibility range")
     return Route(data, minimum, maximum)
 
@@ -193,16 +195,21 @@ def resolve_entry(entry, fetch_bytes):
     native_feeds = {}
     native_catalog_cache = {}
 
-    def native_fetch(url, limit):
-        if url not in native_catalog_cache:
-            native_catalog_cache[url] = fetch_bytes(url, limit)
-        return native_catalog_cache[url]
+    def native_fetch(url, limit, *, user_agent):
+        key = (url, user_agent)
+        if key not in native_catalog_cache:
+            native_catalog_cache[key] = fetch_bytes(url, limit, user_agent=user_agent)
+        return native_catalog_cache[key]
 
-    for kodi in sorted({entry.route.min_kodi, *KODI_TARGETS}, key=version_key):
+    for kodi in sorted({entry.route.min_kodi, *KODI_CLIENT_VERSIONS}, key=version_key):
         if in_range(kodi, entry.route.min_kodi, entry.route.max_kodi):
             verify_base_compatibility(addon, kodi)
             if entry.kind == "repository":
-                for info, own_packages in check_native_repository(addon, kodi, native_fetch):
+                # Publishers can use Kodi's product version to select a catalog.
+                # In particular the Piers product version differs from its prerelease API.
+                client_version = KODI_CLIENT_VERSIONS.get(kodi) or ".".join(version_parts(kodi)[1].split(".")[:2])
+                reader = partial(native_fetch, user_agent=f"Kodi/{client_version}")
+                for info, own_packages in check_native_repository(addon, kodi, reader):
                     native_feeds[info] = sorted(set(item.get("version", "") for item in own_packages),
                                                 key=version_key)
     set_catalog_path(addon, path)
@@ -212,9 +219,9 @@ def resolve_entry(entry, fetch_bytes):
 def manifest(version, routes=(), base_url=DISTRIBUTION_URL):
     root = ET.Element("addon", id=AIO_ID, name=NAME, version=version, **{"provider-name": "DMNC"})
     requires = ET.SubElement(root, "requires")
-    ET.SubElement(requires, "import", addon="xbmc.addon", version=KODI_TARGETS[0])
+    ET.SubElement(requires, "import", addon="xbmc.addon", version=MIN_KODI_API)
     repository = ET.SubElement(root, "extension", point=REPOSITORY)
-    for location, route in [("self", Route(f"{base_url}packages/", KODI_TARGETS[0])),
+    for location, route in [("self", Route(f"{base_url}packages/", MIN_KODI_API)),
                             *((f"upstream/{route.slug}", route) for route in routes)]:
         attrs = {"minversion": route.min_kodi}
         if route.max_kodi:

@@ -83,7 +83,7 @@ class Upstream:
         self.responses[NATIVE + "addons.xml.gz"] = data
         self.responses[NATIVE + "addons.xml.gz.sha256"] = (sha256(data) + "\n").encode()
 
-    def __call__(self, url, limit):
+    def __call__(self, url, limit, *, user_agent=None):
         self.requests.append(url)
         if url not in self.responses:
             raise BuildError(f"HTTP 404 for {url}")
@@ -159,6 +159,23 @@ class BuildTests(unittest.TestCase):
         target = self.directory / name
         write_snapshot(target, files)
         return target
+
+    def test_native_feeds_use_the_target_kodi_client_version(self):
+        requests = set()
+
+        def negotiated_fetch(url, limit, *, user_agent=None):
+            if url.startswith(NATIVE):
+                if user_agent is None:
+                    raise BuildError("Native feed returned HTTP 404 without a Kodi user agent")
+                requests.add((url, user_agent))
+            return self.upstream(url, limit)
+
+        build(config_entries(config(self.entry)), fetch_bytes=negotiated_fetch)
+        self.assertEqual(requests, {
+            (NATIVE + endpoint, agent)
+            for endpoint in ("addons.xml.gz", "addons.xml.gz.sha256")
+            for agent in ("Kodi/21.0", "Kodi/21.3", "Kodi/22.0")
+        })
 
     @staticmethod
     def read_catalogs(files, prefix):

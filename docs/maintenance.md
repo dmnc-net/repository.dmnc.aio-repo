@@ -44,7 +44,7 @@ python3 -m tools.build bootstrap --check
 bash tools/distribution.sh check
 ```
 
-The check downloads original packages, validates ZIP structure and type, checks Kodi API compatibility and fetches the native repository feeds selected for the tested Kodi API levels. The GitHub workflow runs on PRs and on a daily schedule. A failed check reports the affected IDs and leaves the published branch untouched. For a manually pinned source, check the publisher for a new installer URL when updating the pin.
+The check downloads original packages, validates ZIP structure and type, and checks Kodi API compatibility. It fetches the native catalog and checksum for each targeted Kodi client version using that client's User-Agent. This exercises publisher routing such as Jellyfin's Python 3 feed selection. The GitHub workflow runs on PRs and on a daily schedule. A failed check reports the affected IDs and leaves the published branch untouched. For a manually pinned source, check the publisher for a new installer URL when updating the pin.
 
 CI authenticates GitHub Releases API requests using its workflow token to avoid the shared anonymous rate limit. For local checks that hit the anonymous limit, supply a GitHub token through `DMNC_GITHUB_TOKEN`. The build attaches it only to GitHub API requests and drops it on redirects.
 
