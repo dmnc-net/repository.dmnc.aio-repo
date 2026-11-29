@@ -11,7 +11,8 @@ from urllib.error import URLError
 from urllib.request import Request, urlopen
 import xml.etree.ElementTree as ET
 
-from tools.build import AIO_ID, BOOTSTRAP_NAME
+from tools.build import AIO_ID, BOOTSTRAP_NAME, NETFLIX_ID
+from tools.kodi import kodi_version
 
 
 FIRST = "repository.dmnc.fixture-one"
@@ -172,10 +173,7 @@ def install_first_repository(profile):
     refresh_until("AIO sees the production package", lambda: AIO_ID in aio_catalog(profile))
     check_version(AIO_ID, "1.0.0")
     await_kodi("fixture-one appears in AIO", lambda: FIRST in aio_catalog(profile))
-    kodi_action(f"InstallAddon({FIRST})")
-    wait_window("yesnodialog")
-    kodi_action("SendClick(11)")
-    check_version(FIRST, "1.0.0")
+    install_repository(FIRST, "1.0.0")
     await_kodi("fixture-one origin recorded and version pinned", lambda: database_query(
         profile, "SELECT origin FROM installed WHERE addonID = ?", FIRST) == [(FIRST,)]
         and database_query(profile, "SELECT updateRule FROM update_rules WHERE addonID = ?", FIRST) == [(2,)])
@@ -195,6 +193,26 @@ def check_catalog_changes(profile, fixtures):
     refresh_until("fixture-one was removed from AIO", lambda: aio_catalog(profile) == {AIO_ID, SECOND})
     check_version(AIO_ID, "1.0.1")
     check_version(FIRST, "1.0.1")
+
+
+def install_repository(addon_id, version):
+    kodi_action(f"InstallAddon({addon_id})")
+    wait_window("yesnodialog")
+    kodi_action("SendClick(11)")
+    check_version(addon_id, version)
+
+
+def check_live_repositories(profile, fixtures):
+    state = json.loads((fixtures / "stage-4/state.json").read_text(encoding="utf-8"))
+    expected = {AIO_ID, *state["upstreams"]}
+    publish_stage(fixtures, 4)
+    refresh_until("the live selection appears in AIO", lambda: aio_catalog(profile) == expected)
+    check_version(AIO_ID, state["version"])
+    for addon_id, upstream in state["upstreams"].items():
+        if addon_id != NETFLIX_ID:
+            install_repository(addon_id, kodi_version(upstream["version"]))
+            await_kodi(f"{addon_id} uses its own origin", lambda: database_query(
+                profile, "SELECT origin FROM installed WHERE addonID = ?", addon_id) == [(addon_id,)])
 
 
 def start_player():
@@ -217,10 +235,11 @@ def main():
     with tempfile.TemporaryDirectory(prefix="dmnc-kodi-smoke-") as directory:
         fixtures = Path(directory)
         prepare_profile(profile, fixtures / "stage-0")
-        server = subprocess.Popen([sys.executable, "-m", "tests.serve_kodi_fixture", directory, "--start-at-bootstrap"])
+        server = subprocess.Popen([sys.executable, "-m", "tests.serve_kodi_fixture", directory,
+                                   "--start-at-bootstrap", "--live-upstreams"])
         player = None
         try:
-            await_kodi("fixture ready", lambda: (fixtures / "stage").is_file())
+            await_kodi("fixture and live snapshot ready", lambda: (fixtures / "stage").is_file(), timeout=120)
             player = start_player()
             await_kodi("Kodi JSON-RPC ready", lambda: rpc("JSONRPC.Ping") == "pong", timeout=60)
             install_bootstrap(profile)
@@ -236,6 +255,7 @@ def main():
             player = start_player()
             await_kodi("Kodi ready for subsequent updates", lambda: rpc("JSONRPC.Ping") == "pong", timeout=60)
             check_catalog_changes(profile, fixtures)
+            check_live_repositories(profile, fixtures)
         except RuntimeError:
             for table in ("installed", "repo", "update_rules"):
                 print(table, database_query(profile, f"SELECT * FROM {table} WHERE addonID LIKE ?",

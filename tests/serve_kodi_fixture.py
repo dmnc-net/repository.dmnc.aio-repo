@@ -21,8 +21,9 @@ def repository(addon_id, version, native):
     return root
 
 
-def fixtures(directory, base, start_at_bootstrap=False):
+def fixtures(directory, base, start_at_bootstrap=False, live_upstreams=False):
     original_manifest = build.manifest
+    original_https_url = kodi.https_url
     responses = {}
     entries = []
     first_id = "repository.dmnc.fixture-one"
@@ -37,11 +38,15 @@ def fixtures(directory, base, start_at_bootstrap=False):
                                    build.Route(root, "21.0.0")))
 
     def fetch_bytes(url, limit):
+        if live_upstreams and not url.startswith(base):
+            return kodi.fetch(url, limit)
         if url not in responses or len(responses[url]) > limit:
             raise kodi.BuildError(f"Missing fixture response: {url}")
         return responses[url]
 
     def fixture_url(url, **kwargs):
+        if live_upstreams and not url.startswith(base):
+            return original_https_url(url, **kwargs)
         if not url.startswith(base) or (kwargs.get("directory") and not url.endswith("/")):
             raise kodi.BuildError(f"Invalid loopback fixture URL: {url}")
         return url
@@ -68,6 +73,12 @@ def fixtures(directory, base, start_at_bootstrap=False):
                 empty = {Path(build.BOOTSTRAP_NAME): bootstrap_package}
                 build.write_catalog(empty, "self", [])
                 build.write_snapshot(directory / "stage-0", empty)
+        if live_upstreams:
+            config = Path("repositories.json")
+            live_entries = build.config_entries(build.parse_json(config.read_bytes(), config))
+            snapshot = build.build(live_entries, previous=previous, fetch_bytes=fetch_bytes)
+            snapshot.update({Path(unquote(url.removeprefix(base))): data for url, data in responses.items()})
+            build.write_snapshot(directory / "stage-4", snapshot)
     (directory / "stage").write_text("0\n" if start_at_bootstrap else "1\n", encoding="ascii")
 
 
@@ -77,17 +88,18 @@ def main():
     parser.add_argument("--port", type=int, default=18081)
     parser.add_argument("--prepare-only", action="store_true")
     parser.add_argument("--start-at-bootstrap", action="store_true")
+    parser.add_argument("--live-upstreams", action="store_true")
     args = parser.parse_args()
     base = f"http://127.0.0.1:{args.port}/"
-    fixtures(args.directory, base, args.start_at_bootstrap)
+    fixtures(args.directory, base, args.start_at_bootstrap, args.live_upstreams)
     if args.prepare_only:
         return
 
     class Handler(SimpleHTTPRequestHandler):
         def __init__(self, *arguments, **kwargs):
             stage = (args.directory / "stage").read_text(encoding="ascii").strip()
-            if stage not in {"0", "1", "2", "3"}:
-                raise ValueError("Stage must be between 0 and 3")
+            if stage not in {"0", "1", "2", "3", "4"}:
+                raise ValueError("Stage must be between 0 and 4")
             super().__init__(*arguments, directory=args.directory / f"stage-{stage}", **kwargs)
 
     print(f"Bootstrap fixture: {args.directory / 'stage-1' / build.BOOTSTRAP_NAME}", flush=True)
