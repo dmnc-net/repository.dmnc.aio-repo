@@ -5,6 +5,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import unquote
 import xml.etree.ElementTree as ET
 
 from tools import build, kodi
@@ -30,7 +31,7 @@ def fixtures(directory, base, start_at_bootstrap=False):
         root = f"{base}{addon_id}/"
         native = f"{root}native/"
         installer = repository(addon_id, "1.0.0", native)
-        url = f"{root}stable.zip"
+        url = f"{root}stable%2Boriginal.zip"
         responses[url] = kodi.addon_zip(addon_id, kodi.xml_bytes(installer))
         entries.append(build.Entry(addon_id, "repository", True, root, {"type": "zip", "url": url},
                                    build.Route(root, "21.0.0")))
@@ -60,7 +61,7 @@ def fixtures(directory, base, start_at_bootstrap=False):
                 responses[native + kodi.package_path(addon)] = kodi.addon_zip(addon_id, kodi.xml_bytes(addon))
             snapshot = build.build(selection, previous=previous, fetch_bytes=fetch_bytes)
             snapshot[Path(build.BOOTSTRAP_NAME)] = bootstrap_package
-            snapshot.update({Path(url.removeprefix(base)): data for url, data in responses.items()})
+            snapshot.update({Path(unquote(url.removeprefix(base))): data for url, data in responses.items()})
             previous = directory / f"stage-{stage}"
             build.write_snapshot(previous, snapshot)
             if stage == 1 and start_at_bootstrap:

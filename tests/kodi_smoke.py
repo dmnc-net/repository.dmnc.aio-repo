@@ -11,7 +11,7 @@ from urllib.error import URLError
 from urllib.request import Request, urlopen
 import xml.etree.ElementTree as ET
 
-from tools.build import AIO_ID, BOOTSTRAP_NAME, NAME
+from tools.build import AIO_ID, BOOTSTRAP_NAME
 
 
 FIRST = "repository.dmnc.fixture-one"
@@ -105,11 +105,16 @@ def check_version(addon_id, version):
 
 
 def database_query(profile, sql, *parameters):
-    databases = sorted((profile / "userdata" / "Database").glob("Addons*.db"))
-    if not databases:
+    database = addon_database(profile)
+    if database is None:
         return []
-    with sqlite3.connect(f"{databases[-1].as_uri()}?mode=ro", uri=True) as connection:
+    with sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True) as connection:
         return connection.execute(sql, parameters).fetchall()
+
+
+def addon_database(profile):
+    databases = sorted((profile / "userdata" / "Database").glob("Addons*.db"))
+    return databases[-1] if databases else None
 
 
 def aio_catalog(profile):
@@ -121,31 +126,34 @@ def aio_catalog(profile):
     """, AIO_ID)}
 
 
-def run_smoke(profile, fixtures):
+def install_bootstrap(profile):
     kodi_action("InstallFromZip")
     select_item(SOURCE_NAME, (450,))
     select_item(BOOTSTRAP_NAME, (450,))
     check_version(AIO_ID, "0.0.1")
     await_kodi("bootstrap origin recorded", lambda: database_query(
         profile, "SELECT origin FROM installed WHERE addonID = ?", AIO_ID) == [(AIO_ID,)])
+    await_kodi("Kodi pinned the bootstrap", lambda: database_query(
+        profile, "SELECT updateRule FROM update_rules WHERE addonID = ?", AIO_ID) == [(2,)])
 
+
+def simulate_enabling_auto_update(profile):
+    # Kodi is stopped. Clear only its PIN_OLD_VERSION rule in this disposable
+    # fixture profile, equivalent to enabling Auto-update in the add-on info.
+    with sqlite3.connect(addon_database(profile)) as connection:
+        deleted = connection.execute(
+            "DELETE FROM update_rules WHERE addonID = ? AND updateRule = 2", (AIO_ID,)).rowcount
+        if deleted != 1:
+            raise RuntimeError("Expected the fixture bootstrap's pin")
+
+
+def run_smoke(profile, fixtures):
     def update(stage):
         (fixtures / "stage").write_text(f"{stage}\n", encoding="ascii")
         kodi_action("UpdateAddonRepos")
 
     update(1)
     await_kodi("AIO sees the production package", lambda: AIO_ID in aio_catalog(profile))
-    # Kodi pins a fresh ZIP-installed repository. Choose its latest version in Kodi once.
-    directory = "addons://user/xbmc.addon.repository/"
-    result = rpc("GUI.ActivateWindow", window="addonbrowser", parameters=[directory])
-    if result != "OK":
-        raise RuntimeError(f"Cannot open Kodi's installed repository list: {result}")
-    wait_window("addonbrowser")
-    select_item(NAME, (50, 52, 55))
-    wait_window("addoninformation")
-    kodi_action("SendClick(14)")
-    wait_window("selectdialog")
-    rpc("Input.Select")
     check_version(AIO_ID, "1.0.0")
     await_kodi("fixture-one appears in AIO", lambda: FIRST in aio_catalog(profile))
     kodi_action(f"InstallAddon({FIRST})")
@@ -167,6 +175,21 @@ def run_smoke(profile, fixtures):
     check_version(FIRST, "1.0.1")
 
 
+def start_player():
+    return subprocess.Popen(["kodi", "--windowing=x11", "--debug"])
+
+
+def stop_player(player):
+    if player.poll() is not None:
+        return
+    kodi_action("Quit")
+    try:
+        player.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        player.kill()
+        player.wait()
+
+
 def main():
     profile = Path.home() / ".kodi"
     with tempfile.TemporaryDirectory(prefix="dmnc-kodi-smoke-") as directory:
@@ -176,8 +199,13 @@ def main():
         player = None
         try:
             await_kodi("fixture ready", lambda: (fixtures / "stage").is_file())
-            player = subprocess.Popen(["kodi", "--windowing=x11", "--debug"])
+            player = start_player()
             await_kodi("Kodi JSON-RPC ready", lambda: rpc("JSONRPC.Ping") == "pong", timeout=60)
+            install_bootstrap(profile)
+            stop_player(player)
+            simulate_enabling_auto_update(profile)
+            player = start_player()
+            await_kodi("Kodi JSON-RPC ready after restart", lambda: rpc("JSONRPC.Ping") == "pong", timeout=60)
             run_smoke(profile, fixtures)
         except RuntimeError:
             for table in ("installed", "repo", "update_rules"):
@@ -185,15 +213,10 @@ def main():
                                             "repository.dmnc.%"), flush=True)
             raise
         finally:
+            if player is not None:
+                stop_player(player)
             server.terminate()
             server.wait(timeout=5)
-            if player is not None and player.poll() is None:
-                kodi_action("Quit")
-                try:
-                    player.wait(timeout=10)
-                except subprocess.TimeoutExpired:
-                    player.kill()
-                    player.wait()
 
 
 if __name__ == "__main__":
