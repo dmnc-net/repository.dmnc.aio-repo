@@ -12,6 +12,8 @@ Kodi records each installed repository add-on with its own ID as its origin, inc
 
 Kodi 21.3 pins the bootstrap ZIP because its version differs from the latest version known for its own origin. When the catalog has refreshed, the user selects the latest AIO version once from **Versions**. This uses Kodi's native repository installer and clears the version pin when the latest package is installed. AIO keeps the one-time ZIP installation and uses the normal Kodi update policy for later releases. [Kodi version pinning](https://github.com/xbmc/xbmc/blob/21.3-Omega/xbmc/addons/AddonInstaller.cpp#L875), [Kodi Versions dialog](https://github.com/xbmc/xbmc/blob/21.3-Omega/xbmc/addons/gui/GUIDialogAddonInfo.cpp#L338)
 
+Kodi can also pin a newly installed external repository before it has read that publisher's own catalog. An update selection or enabling **Auto-update** in that repository's Kodi information dialog uses its registered upstream origin. This pin only applies to the repository add-on itself.
+
 ## Configuration
 
 Edit [repositories.json](../repositories.json). Each entry has the following fields.

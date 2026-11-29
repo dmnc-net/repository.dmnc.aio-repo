@@ -137,40 +137,62 @@ def install_bootstrap(profile):
         profile, "SELECT updateRule FROM update_rules WHERE addonID = ?", AIO_ID) == [(2,)])
 
 
-def simulate_enabling_auto_update(profile):
-    # Kodi is stopped. Clear only its PIN_OLD_VERSION rule in this disposable
-    # fixture profile, equivalent to enabling Auto-update in the add-on info.
+def simulate_enabling_auto_update(profile, addon_id):
+    # Kodi is stopped. Clear only this add-on's PIN_OLD_VERSION in the
+    # disposable profile, equivalent to enabling Auto-update in add-on info.
     with sqlite3.connect(addon_database(profile)) as connection:
         deleted = connection.execute(
-            "DELETE FROM update_rules WHERE addonID = ? AND updateRule = 2", (AIO_ID,)).rowcount
+            "DELETE FROM update_rules WHERE addonID = ? AND updateRule = 2", (addon_id,)).rowcount
         if deleted != 1:
-            raise RuntimeError("Expected the fixture bootstrap's pin")
+            raise RuntimeError(f"Expected a version pin for {addon_id}")
 
 
-def run_smoke(profile, fixtures):
-    def update(stage):
-        (fixtures / "stage").write_text(f"{stage}\n", encoding="ascii")
-        kodi_action("UpdateAddonRepos")
+def publish_stage(fixtures, stage):
+    marker = fixtures / "next-stage"
+    marker.write_text(f"{stage}\n", encoding="ascii")
+    marker.replace(fixtures / "stage")
 
-    update(1)
-    await_kodi("AIO sees the production package", lambda: AIO_ID in aio_catalog(profile))
+
+def refresh_until(description, condition):
+    next_refresh = 0
+
+    def check():
+        nonlocal next_refresh
+        if condition():
+            return True
+        if time.monotonic() >= next_refresh:
+            kodi_action("UpdateAddonRepos")
+            next_refresh = time.monotonic() + 5
+        return False
+
+    await_kodi(description, check, timeout=75)
+
+
+def install_first_repository(profile):
+    refresh_until("AIO sees the production package", lambda: AIO_ID in aio_catalog(profile))
     check_version(AIO_ID, "1.0.0")
     await_kodi("fixture-one appears in AIO", lambda: FIRST in aio_catalog(profile))
     kodi_action(f"InstallAddon({FIRST})")
     wait_window("yesnodialog")
     kodi_action("SendClick(11)")
     check_version(FIRST, "1.0.0")
+    await_kodi("fixture-one origin recorded and version pinned", lambda: database_query(
+        profile, "SELECT origin FROM installed WHERE addonID = ?", FIRST) == [(FIRST,)]
+        and database_query(profile, "SELECT updateRule FROM update_rules WHERE addonID = ?", FIRST) == [(2,)])
+    if database_query(profile, "SELECT updateRule FROM update_rules WHERE addonID = ?", AIO_ID):
+        raise RuntimeError("Installing the current AIO version did not clear its version pin")
 
-    update(2)
+
+def check_catalog_changes(profile, fixtures):
+    refresh_until("fixture-two appears in AIO", lambda: SECOND in aio_catalog(profile))
     check_version(AIO_ID, "1.0.1")
     check_version(FIRST, "1.0.1")
-    await_kodi("fixture-two appears in AIO", lambda: SECOND in aio_catalog(profile))
     origin = database_query(profile, "SELECT origin FROM installed WHERE addonID = ?", FIRST)
     if origin != [(FIRST,)]:
         raise RuntimeError(f"External repository has the wrong origin: {origin}")
 
-    update(3)
-    await_kodi("fixture-one was removed from AIO", lambda: aio_catalog(profile) == {AIO_ID, SECOND})
+    publish_stage(fixtures, 3)
+    refresh_until("fixture-one was removed from AIO", lambda: aio_catalog(profile) == {AIO_ID, SECOND})
     check_version(AIO_ID, "1.0.1")
     check_version(FIRST, "1.0.1")
 
@@ -203,10 +225,17 @@ def main():
             await_kodi("Kodi JSON-RPC ready", lambda: rpc("JSONRPC.Ping") == "pong", timeout=60)
             install_bootstrap(profile)
             stop_player(player)
-            simulate_enabling_auto_update(profile)
+            simulate_enabling_auto_update(profile, AIO_ID)
+            publish_stage(fixtures, 1)
             player = start_player()
-            await_kodi("Kodi JSON-RPC ready after restart", lambda: rpc("JSONRPC.Ping") == "pong", timeout=60)
-            run_smoke(profile, fixtures)
+            await_kodi("Kodi ready for the first update", lambda: rpc("JSONRPC.Ping") == "pong", timeout=60)
+            install_first_repository(profile)
+            stop_player(player)
+            simulate_enabling_auto_update(profile, FIRST)
+            publish_stage(fixtures, 2)
+            player = start_player()
+            await_kodi("Kodi ready for subsequent updates", lambda: rpc("JSONRPC.Ping") == "pong", timeout=60)
+            check_catalog_changes(profile, fixtures)
         except RuntimeError:
             for table in ("installed", "repo", "update_rules"):
                 print(table, database_query(profile, f"SELECT * FROM {table} WHERE addonID LIKE ?",
