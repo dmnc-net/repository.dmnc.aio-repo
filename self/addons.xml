@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <addons>
-  <addon id="repository.dmnc.aio-repo" name="DMNC All-in-One Repository" version="1.0.0" provider-name="DMNC">
+  <addon id="repository.dmnc.aio-repo" name="DMNC All-in-One Repository" version="1.0.1" provider-name="DMNC">
     <requires>
       <import addon="xbmc.addon" version="21.0.0" />
     </requires>
@@ -15,6 +15,11 @@
         <info>https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/upstream/01c1bfeac04c1b70e0e60ea8000ea9675e0922852692b8b2e8b2bd5fbfdebb6e/addons.xml</info>
         <checksum verify="sha256">https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/upstream/01c1bfeac04c1b70e0e60ea8000ea9675e0922852692b8b2e8b2bd5fbfdebb6e/addons.xml.sha256</checksum>
         <datadir>https://raw.githubusercontent.com/peno64/repository.peno64/master/repo/zips/</datadir>
+      </dir>
+      <dir minversion="21.0.0">
+        <info>https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/upstream/216c5eccae26134e6bc04a79b60f39de4a14e9605436db766dc5ac184add2d04/addons.xml</info>
+        <checksum verify="sha256">https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/upstream/216c5eccae26134e6bc04a79b60f39de4a14e9605436db766dc5ac184add2d04/addons.xml.sha256</checksum>
+        <datadir>https://a4k-openproject.github.io/a4kSubtitles/packages/</datadir>
       </dir>
       <dir minversion="21.0.0">
         <info>https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/upstream/36bd3067341fd72164df4f74eb47e110b4d53e10c46f01f205a9416eac454925/addons.xml</info>
@@ -35,6 +40,11 @@
         <info>https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/upstream/c553d8ffb1faf3535807e534170569727a94cdc1a2a2515fdc16ebc5dfe338cf/addons.xml</info>
         <checksum verify="sha256">https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/upstream/c553d8ffb1faf3535807e534170569727a94cdc1a2a2515fdc16ebc5dfe338cf/addons.xml.sha256</checksum>
         <datadir>https://raw.githubusercontent.com/nokturno-app/plugin.video.nokturno/main/repo/</datadir>
+      </dir>
+      <dir minversion="21.0.0">
+        <info>https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/upstream/d2d6ab134439e626a2bfa008b6020caddace9835e1b1c485cd7f39df34b0d238/addons.xml</info>
+        <checksum verify="sha256">https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/upstream/d2d6ab134439e626a2bfa008b6020caddace9835e1b1c485cd7f39df34b0d238/addons.xml.sha256</checksum>
+        <datadir>https://github.com/lekma/plugin.video.netflix/releases/download/</datadir>
       </dir>
       <dir minversion="21.0.0">
         <info>https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/upstream/e87bcc92934089be2335c4cdaa287d8cbaad43e2351bd9e6fd52cce16363e25d/addons.xml</info>

@@ -1,11 +1,17 @@
 {
-  "manifest": "f1d5d5a2790a1849776bf3c806b49684e4f5596d02f6ba97fbeb71cb6efe8a8b",
+  "manifest": "be5b73ffc949276f2fbe2d24cb99874ba0aeaf78d27933fc0a8278997d3e9933",
   "packages": {
-    "1.0.0": "08b342329de74a77ebefa9a6f8683f3eef84b53ea96ab8f0a339f059d394ad6f"
+    "1.0.0": "08b342329de74a77ebefa9a6f8683f3eef84b53ea96ab8f0a339f059d394ad6f",
+    "1.0.1": "507db5288d027e32486703187dd311dd1234444ba94e2ee01ea50f0384543e83"
   },
   "routes": [
     {
       "data": "https://raw.githubusercontent.com/peno64/repository.peno64/master/repo/zips/",
+      "max_kodi": null,
+      "min_kodi": "21.0.0"
+    },
+    {
+      "data": "https://a4k-openproject.github.io/a4kSubtitles/packages/",
       "max_kodi": null,
       "min_kodi": "21.0.0"
     },
@@ -30,6 +36,11 @@
       "min_kodi": "21.0.0"
     },
     {
+      "data": "https://github.com/lekma/plugin.video.netflix/releases/download/",
+      "max_kodi": null,
+      "min_kodi": "21.0.0"
+    },
+    {
       "data": "https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/repo/zips/",
       "max_kodi": null,
       "min_kodi": "21.0.0"
@@ -43,9 +54,17 @@
   "upstreams": {
     "plugin.video.netflix": {
       "native_feeds": {},
-      "sha256": "7febaf9d02a0f3373b06ab6dac11d80909a97c0e4999802f653fb331c9275947",
-      "url": "https://github.com/atrHusK/plugin.video.netflix/releases/download/v1.24.1/plugin.video.netflix-v1.24.1%2BatrHusK.zip",
-      "version": "1.24.1+atrHusK"
+      "sha256": "d8c652b76b547314603307735b8b51975dbf2f1f0928d3f7aa264ba024b10b5e",
+      "url": "https://github.com/lekma/plugin.video.netflix/releases/download/2.0.6/plugin.video.netflix-2.0.6.zip",
+      "version": "2.0.6"
+    },
+    "repository.a4ksubtitles": {
+      "native_feeds": {
+        "https://raw.githubusercontent.com/newt-sc/a4kSubtitles/master/packages/addons.xml": []
+      },
+      "sha256": "2a7eebbdacb318cdab5cf0de99617fb837fdfab9799c1a025ed6ef75fd478c7c",
+      "url": "https://a4k-openproject.github.io/a4kSubtitles/packages/a4kSubtitles-repository.zip",
+      "version": "1.1.1"
     },
     "repository.jellyfin.kodi": {
       "native_feeds": {
@@ -107,5 +126,5 @@
       "version": "1.4.0"
     }
   },
-  "version": "1.0.0"
+  "version": "1.0.1"
 }
