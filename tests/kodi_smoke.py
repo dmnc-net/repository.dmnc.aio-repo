@@ -154,9 +154,12 @@ def window_active(window):
 
 
 def open_repository_info(name):
-    rpc("Input.Back")
-    request_until("Kodi opened the add-on browser", lambda: window_active("addonbrowser"),
-                  "ActivateWindow(AddonBrowser)")
+    request_until("Kodi returned to Home", lambda: window_active("home"), "ActivateWindow(Home)")
+    request_until("Kodi opened the add-on browser root",
+                  lambda: window_active("addonbrowser")
+                  and (rpc("XBMC.GetInfoLabels", labels=["Container.FolderPath"]) or {})
+                  .get("Container.FolderPath") == "addons://",
+                  "ActivateWindow(AddonBrowser,addons://)")
     select_item("My add-ons", (50, 52, 55))
     select_item("Add-on repository", (50, 52, 55))
     select_item(name, (50, 52, 55))
