@@ -65,11 +65,6 @@ def select_item(label, controls):
     rpc("Input.Select")
 
 
-def wait_window(name):
-    query = f"Window.IsActive({name})"
-    await_kodi(f"{name} is active", lambda: rpc("XBMC.GetInfoBooleans", booleans=[query]) == {query: True})
-
-
 def prepare_profile(profile, source):
     userdata = profile / "userdata"
     if profile.exists():
@@ -154,23 +149,23 @@ def publish_stage(fixtures, stage):
     marker.replace(fixtures / "stage")
 
 
-def refresh_until(description, condition):
-    next_refresh = 0
+def request_until(description, condition, action="UpdateAddonRepos"):
+    next_request = 0
 
     def check():
-        nonlocal next_refresh
+        nonlocal next_request
         if condition():
             return True
-        if time.monotonic() >= next_refresh:
-            kodi_action("UpdateAddonRepos")
-            next_refresh = time.monotonic() + 5
+        if time.monotonic() >= next_request:
+            kodi_action(action)
+            next_request = time.monotonic() + 5
         return False
 
     await_kodi(description, check, timeout=75)
 
 
 def install_first_repository(profile):
-    refresh_until("AIO sees the production package", lambda: AIO_ID in aio_catalog(profile))
+    request_until("AIO sees the production package", lambda: AIO_ID in aio_catalog(profile))
     check_version(AIO_ID, "1.0.0")
     await_kodi("fixture-one appears in AIO", lambda: FIRST in aio_catalog(profile))
     install_repository(FIRST, "1.0.0")
@@ -182,7 +177,7 @@ def install_first_repository(profile):
 
 
 def check_catalog_changes(profile, fixtures):
-    refresh_until("fixture-two appears in AIO", lambda: SECOND in aio_catalog(profile))
+    request_until("fixture-two appears in AIO", lambda: SECOND in aio_catalog(profile))
     check_version(AIO_ID, "1.0.1")
     check_version(FIRST, "1.0.1")
     origin = database_query(profile, "SELECT origin FROM installed WHERE addonID = ?", FIRST)
@@ -190,15 +185,17 @@ def check_catalog_changes(profile, fixtures):
         raise RuntimeError(f"External repository has the wrong origin: {origin}")
 
     publish_stage(fixtures, 3)
-    refresh_until("fixture-one was removed from AIO", lambda: aio_catalog(profile) == {AIO_ID, SECOND})
+    request_until("fixture-one was removed from AIO", lambda: aio_catalog(profile) == {AIO_ID, SECOND})
     check_version(AIO_ID, "1.0.1")
     check_version(FIRST, "1.0.1")
 
 
 def install_repository(addon_id, version):
-    kodi_action(f"InstallAddon({addon_id})")
-    wait_window("yesnodialog")
-    kodi_action("SendClick(11)")
+    dialog = "Window.IsActive(yesnodialog)"
+    request_until(f"Kodi offers to install {addon_id}",
+                  lambda: rpc("XBMC.GetInfoBooleans", booleans=[dialog]) == {dialog: True},
+                  f"InstallAddon({addon_id})")
+    kodi_action("SendClick(yesnodialog,11)")
     check_version(addon_id, version)
 
 
@@ -206,7 +203,7 @@ def check_live_repositories(profile, fixtures):
     state = json.loads((fixtures / "stage-4/state.json").read_text(encoding="utf-8"))
     expected = {AIO_ID, *state["upstreams"]}
     publish_stage(fixtures, 4)
-    refresh_until("the live selection appears in AIO", lambda: aio_catalog(profile) == expected)
+    request_until("the live selection appears in AIO", lambda: aio_catalog(profile) == expected)
     check_version(AIO_ID, state["version"])
     for addon_id, upstream in state["upstreams"].items():
         if addon_id != NETFLIX_ID:
