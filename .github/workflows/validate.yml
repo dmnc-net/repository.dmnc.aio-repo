@@ -1,0 +1,63 @@
+name: Validate Kodi repository
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -v
+      - run: python -m tools.build validate
+      - run: python -m tools.build bootstrap --check
+      - run: bash -n tools/distribution.sh
+
+  upstream:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: bash tools/distribution.sh check
+        env:
+          DMNC_GITHUB_TOKEN: ${{ github.token }}
+
+  kodi:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Kodi Omega and its virtual display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y kodi kodi-eventclients-kodi-send xvfb xauth
+          dpkg-query -W kodi
+      - name: Exercise Kodi's ZIP installation and native updates
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          DMNC_GITHUB_TOKEN: ${{ github.token }}
+        run: xvfb-run -a -s '-screen 0 1280x720x24' python3 -m tests.kodi_smoke
+      - name: Show Kodi diagnostics
+        if: failure()
+        run: |
+          if [[ -f "$HOME/.kodi/temp/kodi.log" ]]; then
+              awk '/CRepository|ADDONS|CAddonInstallJob|Add[oO]nInstaller|plugin\.video\.netflix|AddonBrowser|CGUIMediaWindow|Activat.*window|modal dialogs|Window Init|error <general>/ &&
+                   !/uses plain HTTP|invalidating cached art/' "$HOME/.kodi/temp/kodi.log" | tail -n 160
+          fi
