@@ -52,7 +52,7 @@ def repo_manifest(addon_id=REPO_ID, version="2.1.0"):
     """)
 
 
-def video_manifest(addon_id=NETFLIX_ID, version="1.24.1+atrHusK"):
+def video_manifest(addon_id=NETFLIX_ID, version="2.0.6"):
     return ET.fromstring(f"""
       <addon id="{addon_id}" version="{version}" name="Example video add-on">
         <requires><import addon="xbmc.python" version="3.0.0"/></requires>
@@ -116,9 +116,13 @@ class ConfigTests(unittest.TestCase):
             config(entry(enabled=1)),
             config(entry(kind="direct-addon")),
             config(entry(NETFLIX_ID)),
+            config(entry(NETFLIX_ID, base="https://github.com/atrHusK/plugin.video.netflix/releases/download/",
+                         kind="direct-addon", source={"type": "github-release",
+                         "url": "https://api.github.com/repos/atrHusK/plugin.video.netflix/releases/latest"})),
             config(entry(base="http://upstream.example/")),
             config(entry(source={"type": "zip", "url": f"{BASE}%2e%2e/unsafe.zip"})),
             config(entry(source={"type": "zip", "url": f"{BASE}nested%2Ffile.zip"})),
+            config(entry(source={"type": "zip", "url": f"{BASE}installer.zip", "archive_root": "../repo"})),
             config(entry(source={"type": "zip", "url": "https://another.example/file.zip"})),
             config(dict(entry(), route={"data": BASE, "min_kodi": "21.0.0", "max_kodi": "20.9.0"})),
             config(dict(entry(), typo=True)),
@@ -251,7 +255,7 @@ class BuildTests(unittest.TestCase):
     def test_explicit_exception_uses_encoded_release_asset_and_zip_version(self):
         item = entry(NETFLIX_ID, base=NETFLIX_BASE, kind="direct-addon",
                      source={"type": "github-release", "url": NETFLIX_LATEST})
-        asset = "plugin.video.netflix-v1.24.1+atrHusK.zip"
+        asset = "plugin.video.netflix-release+fixture.zip"
         url = NETFLIX_BASE + "release-tag/" + asset.replace("+", "%2B")
         package = addon_zip(NETFLIX_ID, xml_bytes(video_manifest()))
         release = {
@@ -261,7 +265,7 @@ class BuildTests(unittest.TestCase):
         self.upstream.responses[NETFLIX_LATEST] = json.dumps(release).encode()
         self.upstream.responses[url] = package
         addon, info = resolve_entry(config_entries(config(item))[0], self.upstream)
-        self.assertEqual(addon.get("version"), "1.24.1+atrHusK")
+        self.assertEqual(addon.get("version"), "2.0.6")
         self.assertEqual(catalog_path(addon), url.removeprefix(NETFLIX_BASE))
         self.assertEqual(info["url"], url)
         files = self.build(item)
@@ -352,6 +356,23 @@ class BuildTests(unittest.TestCase):
         self.upstream.responses[self.entry["source"]["url"]] = addon_zip("wrong.id", xml_bytes(repo_manifest()))
         with self.assertRaisesRegex(BuildError, "Unexpected ZIP member"):
             self.build(self.entry)
+
+    def test_publisher_archive_root_keeps_manifest_identity_and_limits_sidecars(self):
+        root = "Publisher-installer"
+        item = entry(source={"type": "zip", "url": BASE + "installer.zip", "archive_root": root})
+        data = io.BytesIO()
+        with zipfile.ZipFile(data, "w") as archive:
+            archive.writestr(f"{root}/addon.xml", xml_bytes(repo_manifest()))
+            archive.writestr(f"__MACOSX/._{root}", b"sidecar")
+            archive.writestr(f"__MACOSX/{root}/._addon.xml", b"sidecar")
+        self.upstream.responses[item["source"]["url"]] = data.getvalue()
+        addon, _ = resolve_entry(config_entries(config(item))[0], self.upstream)
+        self.assertEqual(addon.get("id"), REPO_ID)
+        self.assertEqual(catalog_path(addon), "installer.zip")
+        with zipfile.ZipFile(data, "a") as archive:
+            archive.writestr(f"__MACOSX/{root}/addon.xml", b"unexpected")
+        with self.assertRaisesRegex(BuildError, "Unexpected ZIP member"):
+            zip_addon(data.getvalue(), REPO_ID, archive_root=root)
 
 
 if __name__ == "__main__":
