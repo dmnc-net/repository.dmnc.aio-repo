@@ -34,6 +34,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: bash tools/distribution.sh check
+        env:
+          DMNC_GITHUB_TOKEN: ${{ github.token }}
 
   kodi:
     runs-on: ubuntu-26.04
@@ -48,6 +50,7 @@ jobs:
       - name: Exercise Kodi's ZIP installation and native updates
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
+          DMNC_GITHUB_TOKEN: ${{ github.token }}
         run: xvfb-run -a -s '-screen 0 1280x720x24' python3 -m tests.kodi_smoke
       - name: Show Kodi diagnostics
         if: failure()

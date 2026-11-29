@@ -278,8 +278,14 @@ def main():
         server = subprocess.Popen([sys.executable, "-m", "tests.serve_kodi_fixture", directory,
                                    "--start-at-bootstrap", "--live-upstreams"])
         player = None
+
+        def fixture_ready():
+            if server.poll() is not None:
+                raise RuntimeError(f"Fixture server exited with status {server.returncode}")
+            return (fixtures / "stage").is_file()
+
         try:
-            await_kodi("fixture and live snapshot ready", lambda: (fixtures / "stage").is_file(), timeout=120)
+            await_kodi("fixture and live snapshot ready", fixture_ready, timeout=120)
             player = start_player()
             await_kodi("Kodi JSON-RPC ready", lambda: rpc("JSONRPC.Ping") == "pong", timeout=60)
             install_bootstrap(profile)

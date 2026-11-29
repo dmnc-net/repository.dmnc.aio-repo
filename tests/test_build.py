@@ -4,9 +4,11 @@ from copy import deepcopy
 import gzip
 import io
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -16,7 +18,7 @@ from tools.build import (
     parse_json, resolve_entry, write_snapshot,
 )
 from tools.kodi import (
-    BuildError, REPOSITORY, addon_zip, catalog_path, compare_versions, sha256, verify_checksum,
+    BuildError, HTTPSRedirect, REPOSITORY, addon_zip, catalog_path, compare_versions, fetch, sha256, verify_checksum,
     xml_bytes, zip_addon,
 )
 
@@ -94,6 +96,18 @@ class Upstream:
 
 
 class ConfigTests(unittest.TestCase):
+    def test_github_credentials_are_scoped_to_the_api(self):
+        with patch.dict(os.environ, DMNC_GITHUB_TOKEN="test-token"), patch("tools.kodi.build_opener") as factory:
+            opener = factory.return_value
+            opener.open.return_value.__enter__.return_value.read.return_value = b"response"
+            fetch(NETFLIX_LATEST)
+            request = opener.open.call_args.args[0]
+            self.assertEqual(request.get_header("Authorization"), "Bearer test-token")
+            redirected = HTTPSRedirect().redirect_request(request, None, 302, "Found", {}, BASE)
+            self.assertIsNone(redirected.get_header("Authorization"))
+            fetch(NETFLIX_BASE)
+            self.assertIsNone(opener.open.call_args.args[0].get_header("Authorization"))
+
     def test_config_validation(self):
         invalid = [
             config(entry(), entry()),

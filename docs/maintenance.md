@@ -46,6 +46,8 @@ bash tools/distribution.sh check
 
 The check downloads original packages, validates ZIP structure and type, checks Kodi API compatibility and fetches the native repository feeds selected for the tested Kodi API levels. The GitHub workflow runs on PRs and on a daily schedule. A failed check reports the affected IDs and leaves the published branch untouched. For a manually pinned source, check the publisher for a new installer URL when updating the pin.
 
+CI authenticates GitHub Releases API requests using its workflow token to avoid the shared anonymous rate limit. For local checks that hit the anonymous limit, supply a GitHub token through `DMNC_GITHUB_TOKEN`. The build attaches it only to GitHub API requests and drops it on redirects.
+
 The first build starts at `1.0.0`. Subsequent builds compare the generated AIO manifest against the fingerprint in the published `state.json`. A new data directory or a change to installed configuration increments the patch version. A catalog refresh or a new entry using a known directory leaves the installed package version unchanged. Retired directories keep serving valid empty catalogs so older AIO versions can refresh and find self updates. Explicit removals require a configuration change.
 
 **First rollout.** After approval, run the following from the reviewed rewrite checkout with GitHub write access, while the existing bootstrap path still serves the legacy ZIP.

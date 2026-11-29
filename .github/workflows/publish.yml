@@ -30,6 +30,7 @@ jobs:
       - name: Commit and publish the validated static snapshot
         env:
           INITIALIZE_DISTRIBUTION: ${{ inputs.initialize }}
+          DMNC_GITHUB_TOKEN: ${{ github.token }}
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

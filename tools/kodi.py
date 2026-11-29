@@ -4,6 +4,7 @@ from functools import cmp_to_key
 import gzip
 import hashlib
 import io
+import os
 import re
 from pathlib import PurePosixPath
 from urllib.error import URLError
@@ -127,6 +128,10 @@ class HTTPSRedirect(HTTPRedirectHandler):
 def fetch(url, limit=XML_LIMIT):
     https_url(url)
     request = Request(url, headers={"User-Agent": "DMNC-AIO-build", "Accept-Encoding": "identity"})
+    if urlsplit(url).netloc == "api.github.com":
+        token = os.environ.get("DMNC_GITHUB_TOKEN")
+        if token:
+            request.add_unredirected_header("Authorization", f"Bearer {token}")
     try:
         with build_opener(HTTPSRedirect()).open(request, timeout=25) as response:
             data = response.read(limit + 1)
