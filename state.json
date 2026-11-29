@@ -1,0 +1,111 @@
+{
+  "manifest": "f1d5d5a2790a1849776bf3c806b49684e4f5596d02f6ba97fbeb71cb6efe8a8b",
+  "packages": {
+    "1.0.0": "08b342329de74a77ebefa9a6f8683f3eef84b53ea96ab8f0a339f059d394ad6f"
+  },
+  "routes": [
+    {
+      "data": "https://raw.githubusercontent.com/peno64/repository.peno64/master/repo/zips/",
+      "max_kodi": null,
+      "min_kodi": "21.0.0"
+    },
+    {
+      "data": "https://github.com/atrHusK/plugin.video.netflix/releases/download/",
+      "max_kodi": null,
+      "min_kodi": "21.0.0"
+    },
+    {
+      "data": "https://mirror.xbmc-kodi.cz/repo/omega/",
+      "max_kodi": null,
+      "min_kodi": "21.0.0"
+    },
+    {
+      "data": "https://kodi.jellyfin.org/",
+      "max_kodi": null,
+      "min_kodi": "21.0.0"
+    },
+    {
+      "data": "https://raw.githubusercontent.com/nokturno-app/plugin.video.nokturno/main/repo/",
+      "max_kodi": null,
+      "min_kodi": "21.0.0"
+    },
+    {
+      "data": "https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/repo/zips/",
+      "max_kodi": null,
+      "min_kodi": "21.0.0"
+    },
+    {
+      "data": "https://kodi.opensubtitles.com/zips/",
+      "max_kodi": null,
+      "min_kodi": "21.0.0"
+    }
+  ],
+  "upstreams": {
+    "plugin.video.netflix": {
+      "native_feeds": {},
+      "sha256": "7febaf9d02a0f3373b06ab6dac11d80909a97c0e4999802f653fb331c9275947",
+      "url": "https://github.com/atrHusK/plugin.video.netflix/releases/download/v1.24.1/plugin.video.netflix-v1.24.1%2BatrHusK.zip",
+      "version": "1.24.1+atrHusK"
+    },
+    "repository.jellyfin.kodi": {
+      "native_feeds": {
+        "https://repo.jellyfin.org/releases/client/kodi/addons.xml": []
+      },
+      "sha256": "7409807249c9cc43c6b3b0df3fb9baa380bc62afcc8ad464444a95261a437ba6",
+      "url": "https://kodi.jellyfin.org/repository.jellyfin.kodi.zip",
+      "version": "1.0.0"
+    },
+    "repository.jurialmunkey": {
+      "native_feeds": {
+        "https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/omega/zips/addons.xml": [],
+        "https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/piers/zips/addons.xml": [],
+        "https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/repo/zips/addons.xml": [
+          "3.6"
+        ]
+      },
+      "sha256": "298de6380d823e0879541e308fa78a6f0a21b6f399204150dbaf7f942e1b728d",
+      "url": "https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/repo/zips/repository.jurialmunkey/repository.jurialmunkey-3.6.zip",
+      "version": "3.6"
+    },
+    "repository.nokturno": {
+      "native_feeds": {
+        "https://raw.githubusercontent.com/nokturno-app/plugin.video.nokturno/main/repo/addons.xml": [
+          "1.1.1"
+        ]
+      },
+      "sha256": "082c9148fde569c5614d98ea655c9c9c7864de998405a9c6fbb162da5db8bd91",
+      "url": "https://raw.githubusercontent.com/nokturno-app/plugin.video.nokturno/main/repo/repository.nokturno/repository.nokturno-1.1.1.zip",
+      "version": "1.1.1"
+    },
+    "repository.opensubtitles-com": {
+      "native_feeds": {
+        "https://kodi.opensubtitles.com/addons.xml": [
+          "1.2.1"
+        ]
+      },
+      "sha256": "6d3058d3cf71be59cc1f093572d1ea048aee43f39fe64032742d3a01655073a4",
+      "url": "https://kodi.opensubtitles.com/zips/repository.opensubtitles-com/repository.opensubtitles-com-1.2.1.zip",
+      "version": "1.2.1"
+    },
+    "repository.peno64": {
+      "native_feeds": {
+        "https://raw.githubusercontent.com/peno64/repository.peno64/master/matrix/zips/addons.xml": [],
+        "https://raw.githubusercontent.com/peno64/repository.peno64/master/repo/zips/addons.xml": [
+          "1.5"
+        ]
+      },
+      "sha256": "207aabea39c2a674c9292b24d21eb6c94c0ee493777f95e309f0ee6b937fe613",
+      "url": "https://raw.githubusercontent.com/peno64/repository.peno64/master/repo/zips/repository.peno64/repository.peno64-1.5.zip",
+      "version": "1.5"
+    },
+    "repository.xbmc-kodi.cz": {
+      "native_feeds": {
+        "https://mirror.xbmc-kodi.cz/addons/omega/addons.xml.gz": []
+      },
+      "sha256": "092deddc6adcc9d4454d5423e331f97d0aa1e23c3b965ac3379745f1e5444950",
+      "url": "https://mirror.xbmc-kodi.cz/repo/omega/repository.xbmc-kodi.cz-1.4.0.zip",
+      "version": "1.4.0"
+    }
+  },
+  "version": "1.0.0"
+}

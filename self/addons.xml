@@ -1,0 +1,56 @@
+<?xml version='1.0' encoding='utf-8'?>
+<addons>
+  <addon id="repository.dmnc.aio-repo" name="DMNC All-in-One Repository" version="1.0.0" provider-name="DMNC">
+    <requires>
+      <import addon="xbmc.addon" version="21.0.0" />
+    </requires>
+    <extension point="xbmc.addon.repository">
+      <dir minversion="21.0.0">
+        <info>https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/self/addons.xml</info>
+        <checksum verify="sha256">https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/self/addons.xml.sha256</checksum>
+        <datadir>https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/packages/</datadir>
+        <hashes>sha256</hashes>
+      </dir>
+      <dir minversion="21.0.0">
+        <info>https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/upstream/01c1bfeac04c1b70e0e60ea8000ea9675e0922852692b8b2e8b2bd5fbfdebb6e/addons.xml</info>
+        <checksum verify="sha256">https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/upstream/01c1bfeac04c1b70e0e60ea8000ea9675e0922852692b8b2e8b2bd5fbfdebb6e/addons.xml.sha256</checksum>
+        <datadir>https://raw.githubusercontent.com/peno64/repository.peno64/master/repo/zips/</datadir>
+      </dir>
+      <dir minversion="21.0.0">
+        <info>https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/upstream/36bd3067341fd72164df4f74eb47e110b4d53e10c46f01f205a9416eac454925/addons.xml</info>
+        <checksum verify="sha256">https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/upstream/36bd3067341fd72164df4f74eb47e110b4d53e10c46f01f205a9416eac454925/addons.xml.sha256</checksum>
+        <datadir>https://github.com/atrHusK/plugin.video.netflix/releases/download/</datadir>
+      </dir>
+      <dir minversion="21.0.0">
+        <info>https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/upstream/863883b18d7dab724a165538070e7a8aef5dac3d4a0be9c75c98c6bc4d7419ea/addons.xml</info>
+        <checksum verify="sha256">https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/upstream/863883b18d7dab724a165538070e7a8aef5dac3d4a0be9c75c98c6bc4d7419ea/addons.xml.sha256</checksum>
+        <datadir>https://mirror.xbmc-kodi.cz/repo/omega/</datadir>
+      </dir>
+      <dir minversion="21.0.0">
+        <info>https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/upstream/bea99700c6b05520dda74629b0ffa34bbd82a9076611f01d791257e4cbca3ccc/addons.xml</info>
+        <checksum verify="sha256">https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/upstream/bea99700c6b05520dda74629b0ffa34bbd82a9076611f01d791257e4cbca3ccc/addons.xml.sha256</checksum>
+        <datadir>https://kodi.jellyfin.org/</datadir>
+      </dir>
+      <dir minversion="21.0.0">
+        <info>https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/upstream/c553d8ffb1faf3535807e534170569727a94cdc1a2a2515fdc16ebc5dfe338cf/addons.xml</info>
+        <checksum verify="sha256">https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/upstream/c553d8ffb1faf3535807e534170569727a94cdc1a2a2515fdc16ebc5dfe338cf/addons.xml.sha256</checksum>
+        <datadir>https://raw.githubusercontent.com/nokturno-app/plugin.video.nokturno/main/repo/</datadir>
+      </dir>
+      <dir minversion="21.0.0">
+        <info>https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/upstream/e87bcc92934089be2335c4cdaa287d8cbaad43e2351bd9e6fd52cce16363e25d/addons.xml</info>
+        <checksum verify="sha256">https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/upstream/e87bcc92934089be2335c4cdaa287d8cbaad43e2351bd9e6fd52cce16363e25d/addons.xml.sha256</checksum>
+        <datadir>https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/repo/zips/</datadir>
+      </dir>
+      <dir minversion="21.0.0">
+        <info>https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/upstream/f2d531af77fa8c0cbfcd0f82d9e89bfc54567f6cf738d4fad9ad227bc6e1ffab/addons.xml</info>
+        <checksum verify="sha256">https://raw.githubusercontent.com/dmnc-net/repository.dmnc.aio-repo/distribution/upstream/f2d531af77fa8c0cbfcd0f82d9e89bfc54567f6cf738d4fad9ad227bc6e1ffab/addons.xml.sha256</checksum>
+        <datadir>https://kodi.opensubtitles.com/zips/</datadir>
+      </dir>
+    </extension>
+    <extension point="xbmc.addon.metadata">
+      <summary lang="en_GB">DMNC All-in-One Repository</summary>
+      <description lang="en_GB">A curated selection of Kodi repositories.</description>
+      <platform>all</platform>
+    </extension>
+  </addon>
+</addons>
