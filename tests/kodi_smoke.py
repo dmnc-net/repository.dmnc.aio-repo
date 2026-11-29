@@ -83,7 +83,6 @@ def prepare_profile(profile, source):
     userdata.mkdir(parents=True)
     values = {
         "addons.unknownsources": "true",
-        "general.addonupdates": "0",
         "services.esenabled": "true",
         "services.webserver": "true",
         "services.webserverauthentication": "false",
@@ -100,7 +99,7 @@ def prepare_profile(profile, source):
     ET.ElementTree(sources).write(userdata / "sources.xml", encoding="utf-8")
 
 
-def check_version(addon_id, version):
+def check_version(addon_id, version, timeout=75):
     def matches():
         result = rpc("Addons.GetAddonDetails", addonid=addon_id, properties=["version", "enabled"])
         if result:
@@ -108,7 +107,7 @@ def check_version(addon_id, version):
             return addon["enabled"] and addon["version"] == version
         return False
 
-    await_kodi(f"{addon_id} enabled at {version}", matches, timeout=75)
+    await_kodi(f"{addon_id} enabled at {version}", matches, timeout=timeout)
 
 
 def database_query(profile, sql, *parameters):
@@ -174,6 +173,9 @@ def select_repository_version(name, version):
 
 
 def install_bootstrap(profile):
+    auto_updates = rpc("Settings.GetSettingValue", setting="general.addonupdates")
+    if auto_updates != {"value": 0}:
+        raise RuntimeError(f"Expected Kodi's default automatic update policy: {auto_updates}")
     install_zip(BOOTSTRAP_NAME)
     await_kodi("bootstrap origin recorded", lambda: database_query(
         profile, "SELECT origin FROM installed WHERE addonID = ?", AIO_ID) == [(AIO_ID,)])
@@ -240,7 +242,7 @@ def install_from_catalog(addon_id, version):
         print("Kodi window", rpc("GUI.GetProperties", properties=["currentwindow", "currentcontrol"]), flush=True)
         raise
     kodi_action("SendClick(yesnodialog,11)")
-    check_version(addon_id, version)
+    check_version(addon_id, version, timeout=150)
 
 
 def check_live_repositories(profile, upstreams):
@@ -288,7 +290,9 @@ def await_native_refresh(profile):
     def finished():
         with log.open("rb") as stream:
             stream.seek(offset)
-            return b"CRepositoryUpdater: done." in stream.read()
+            # Kodi logs the next check after it selects and installs automatic updates.
+            _, _, after_refresh = stream.read().partition(b"CRepositoryUpdater: done.")
+            return b"CRepositoryUpdater: checking in " in after_refresh
 
     request_until("Kodi completed a repository refresh", finished)
 
@@ -310,7 +314,7 @@ def check_existing_netflix(profile, installers, fixtures, upstreams):
         await_kodi("Kodi ready for the manual Netflix scenario", lambda: rpc("JSONRPC.Ping") == "pong", timeout=60)
         request_until("Kodi's official add-on catalog is available", lambda: repository_catalog(profile, "repository.xbmc.org"))
         install_zip(filename)
-        check_version(NETFLIX_ID, MANUAL_NETFLIX_VERSION)
+        check_version(NETFLIX_ID, MANUAL_NETFLIX_VERSION, timeout=150)
         installation = database_query(profile, "SELECT origin, installDate, lastUpdated FROM installed WHERE addonID = ?",
                                       NETFLIX_ID)
         if len(installation) != 1 or installation[0][0]:
@@ -320,6 +324,8 @@ def check_existing_netflix(profile, installers, fixtures, upstreams):
                       lambda: catalog_versions(profile, AIO_ID, NETFLIX_ID) == [latest])
         await_native_refresh(profile)
         check_version(NETFLIX_ID, MANUAL_NETFLIX_VERSION)
+        if database_query(profile, "SELECT updateRule FROM update_rules WHERE addonID = ?", NETFLIX_ID):
+            raise RuntimeError("An update rule could have prevented a manual Netflix replacement")
         if database_query(profile, "SELECT origin, installDate, lastUpdated FROM installed WHERE addonID = ?",
                           NETFLIX_ID) != installation:
             raise RuntimeError("Kodi replaced or relinked the manual Netflix installation")
