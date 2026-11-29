@@ -28,8 +28,8 @@ DISTRIBUTION_URL = f"https://raw.githubusercontent.com/dmnc-net/{AIO_ID}/distrib
 MIN_KODI_API = "21.0.0"
 KODI_CLIENT_VERSIONS = {"21.0.0": "21.0", "21.3.0": "21.3", "21.90.902": "22.0"}
 NETFLIX_ID = "plugin.video.netflix"
-NETFLIX_BASE = "https://github.com/atrHusK/plugin.video.netflix/releases/download/"
-NETFLIX_LATEST = "https://api.github.com/repos/atrHusK/plugin.video.netflix/releases/latest"
+NETFLIX_BASE = "https://github.com/lekma/plugin.video.netflix/releases/download/"
+NETFLIX_LATEST = "https://api.github.com/repos/lekma/plugin.video.netflix/releases/latest"
 STABLE_VERSION = re.compile(r"[1-9][0-9]*\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 SHA256 = re.compile(r"[0-9a-f]{64}")
 
@@ -112,9 +112,12 @@ def config_entries(value):
             raise BuildError(f"Invalid source for {addon_id}")
         source_type = source.get("type")
         if source_type == "zip":
-            keys(source, ("type", "url"))
+            keys(source, ("type", "url"), ("archive_root",))
             https_url(source["url"])
             relative_to(source["url"], route.data)
+            if "archive_root" in source and (
+                    not isinstance(source["archive_root"], str) or not ADDON_ID.fullmatch(source["archive_root"])):
+                raise BuildError(f"Invalid ZIP root for {addon_id}")
         elif source_type == "catalog":
             keys(source, ("type", "url", "data"), ("checksum", "verify"))
             https_url(source["url"])
@@ -132,7 +135,7 @@ def config_entries(value):
             raise BuildError(f"Unknown source type {source_type!r} for {addon_id}")
         if kind == "direct-addon" and (addon_id != NETFLIX_ID or route.data != NETFLIX_BASE
                                        or source_type != "github-release" or source["url"] != NETFLIX_LATEST):
-            raise BuildError("Only the atrHusK Netflix release channel is an approved direct add-on")
+            raise BuildError("Only the lekma Netflix release channel is an approved direct add-on")
         if addon_id == NETFLIX_ID and kind != "direct-addon":
             raise BuildError("Netflix must be declared as a direct-addon exception")
         entries.append(Entry(addon_id, kind, enabled, official, source, route))
@@ -186,7 +189,7 @@ def resolve_entry(entry, fetch_bytes):
     digest = sha256(package)
     if expected_digest and expected_digest != f"sha256:{digest}":
         raise BuildError(f"GitHub release asset digest mismatch: {url}")
-    addon = zip_addon(package, entry.addon_id)
+    addon = zip_addon(package, entry.addon_id, archive_root=entry.source.get("archive_root"))
     point = REPOSITORY if entry.kind == "repository" else "xbmc.python.pluginsource"
     check_type(addon, point)
     version = addon.get("version")

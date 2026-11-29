@@ -27,7 +27,7 @@ Edit [repositories.json](../repositories.json). Each entry has the following fie
 | `source` | Location used to discover and download the release |
 | `route` | Public package base and Kodi compatibility range |
 
-Use a `source.type` of `zip` with the official `url` for a stable installer link or a pinned release. Use `catalog` with `url` and upstream `data` when a native catalog lists the repository itself. Catalog sources can also define `checksum` and `verify` (`md5` or `sha256`). `github-release` reads the latest stable GitHub Releases API `url` and selects the original add-on ZIP. The build reads the version from the ZIP in every case.
+Use a `source.type` of `zip` with the official `url` for a stable installer link or a pinned release. Set `archive_root` only when the publisher's top-level ZIP directory differs from its add-on ID. The build still checks the manifest ID and the archive entries. Use `catalog` with `url` and upstream `data` when a native catalog lists the repository itself. Catalog sources can also define `checksum` and `verify` (`md5` or `sha256`). `github-release` reads the latest stable GitHub Releases API `url` and selects the original add-on ZIP. The build reads the version from the ZIP in every case.
 
 Inside `route`, set `data` to an HTTPS URL ending in a slash. The original ZIP URL must be under that base. Use `min_kodi` and optionally `max_kodi` for inclusive `xbmc.addon` API limits. Look up the real API value in Kodi's `version.txt` for prereleases. Kodi 22 RC2, for example, uses `21.90.902`. [Kodi Omega API](https://github.com/xbmc/xbmc/blob/21.3-Omega/version.txt), [Kodi Piers API](https://github.com/xbmc/xbmc/blob/Piers/version.txt)
 

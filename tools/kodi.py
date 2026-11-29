@@ -161,16 +161,26 @@ def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def zip_addon(data, addon_id):
-    manifest = f"{addon_id}/addon.xml"
+def zip_addon(data, addon_id, *, archive_root=None):
+    root = archive_root or addon_id
+    manifest = f"{root}/addon.xml"
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             names = set()
+            members = set(archive.namelist())
             if sum(entry.file_size for entry in archive.infolist()) > 4 * ZIP_LIMIT:
                 raise BuildError("Uncompressed ZIP exceeds the size limit")
             for entry in archive.infolist():
                 path = PurePosixPath(entry.filename)
-                if (entry.filename in names or path.parts[:1] != (addon_id,)
+                parts = path.parts
+                # Some explicitly configured publisher archives include AppleDouble metadata.
+                appledouble = archive_root and (
+                    parts == ("__MACOSX", f"._{root}") or
+                    len(parts) == 3 and parts[:2] == ("__MACOSX", root)
+                    and parts[2].startswith("._") and parts[2][2:] not in {"", ".", ".."}
+                    and f"{root}/{parts[2][2:]}" in members
+                )
+                if (entry.filename in names or (parts[:1] != (root,) and not appledouble)
                         or path.is_absolute() or ".." in path.parts or "\\" in entry.filename):
                     raise BuildError(f"Unexpected ZIP member {entry.filename!r} for {addon_id}")
                 names.add(entry.filename)

@@ -97,16 +97,31 @@
       }
     },
     {
+      "id": "repository.a4ksubtitles",
+      "kind": "repository",
+      "enabled": true,
+      "official": "https://github.com/a4k-openproject/a4kSubtitles",
+      "source": {
+        "type": "zip",
+        "url": "https://a4k-openproject.github.io/a4kSubtitles/packages/a4kSubtitles-repository.zip",
+        "archive_root": "a4kSubtitles-repository"
+      },
+      "route": {
+        "data": "https://a4k-openproject.github.io/a4kSubtitles/packages/",
+        "min_kodi": "21.0.0"
+      }
+    },
+    {
       "id": "plugin.video.netflix",
       "kind": "direct-addon",
       "enabled": true,
-      "official": "https://github.com/atrHusK/plugin.video.netflix/releases",
+      "official": "https://github.com/lekma/plugin.video.netflix/releases/latest",
       "source": {
         "type": "github-release",
-        "url": "https://api.github.com/repos/atrHusK/plugin.video.netflix/releases/latest"
+        "url": "https://api.github.com/repos/lekma/plugin.video.netflix/releases/latest"
       },
       "route": {
-        "data": "https://github.com/atrHusK/plugin.video.netflix/releases/download/",
+        "data": "https://github.com/lekma/plugin.video.netflix/releases/download/",
         "min_kodi": "21.0.0"
       }
     }
