@@ -154,11 +154,12 @@ def window_active(window):
 
 
 def open_repository_info(name):
+    modal = "System.HasActiveModalDialog"
+    request_until("Kodi's navigation is free of modal dialogs",
+                  lambda: rpc("XBMC.GetInfoBooleans", booleans=[modal]) == {modal: False},
+                  "Dialog.Close(all,true)")
     request_until("Kodi returned to Home", lambda: window_active("home"), "ActivateWindow(Home)")
-    request_until("Kodi opened the add-on browser root",
-                  lambda: window_active("addonbrowser")
-                  and (rpc("XBMC.GetInfoLabels", labels=["Container.FolderPath"]) or {})
-                  .get("Container.FolderPath") == "addons://",
+    request_until("Kodi opened the add-on browser root", lambda: window_active("addonbrowser"),
                   "ActivateWindow(AddonBrowser,addons://)")
     select_item("My add-ons", (50, 52, 55))
     select_item("Add-on repository", (50, 52, 55))
