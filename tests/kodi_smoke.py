@@ -1,7 +1,10 @@
 """Exercise Kodi's ZIP installer and updater under Xvfb on a fresh runner."""
 
 import json
+import os
 from pathlib import Path
+import signal
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -192,9 +195,15 @@ def check_catalog_changes(profile, fixtures):
 
 def install_repository(addon_id, version):
     dialog = "Window.IsActive(yesnodialog)"
-    request_until(f"Kodi offers to install {addon_id}",
-                  lambda: rpc("XBMC.GetInfoBooleans", booleans=[dialog]) == {dialog: True},
-                  f"InstallAddon({addon_id})")
+    try:
+        request_until(f"Kodi offers to install {addon_id}",
+                      lambda: rpc("XBMC.GetInfoBooleans", booleans=[dialog]) == {dialog: True},
+                      f"InstallAddon({addon_id})")
+    except RuntimeError:
+        print("Add-on details", rpc("Addons.GetAddonDetails", addonid=addon_id,
+                                    properties=["version", "enabled"]), flush=True)
+        print("Kodi window", rpc("GUI.GetProperties", properties=["currentwindow", "currentcontrol"]), flush=True)
+        raise
     kodi_action("SendClick(yesnodialog,11)")
     check_version(addon_id, version)
 
@@ -213,18 +222,52 @@ def check_live_repositories(profile, fixtures):
 
 
 def start_player():
-    return subprocess.Popen(["kodi", "--windowing=x11", "--debug"])
+    if not listeners_closed():
+        raise RuntimeError("Kodi smoke test ports are already in use")
+    return subprocess.Popen(["kodi", "--windowing=x11", "--debug"], start_new_session=True)
+
+
+def listeners_closed():
+    try:
+        with socket.create_connection(("127.0.0.1", 18082), timeout=0.25):
+            return False
+    except OSError:
+        pass
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as event_port:
+        try:
+            event_port.bind(("127.0.0.1", 9777))
+        except OSError:
+            return False
+    return True
 
 
 def stop_player(player):
-    if player.poll() is not None:
+    def exited():
+        player.poll()
+        try:
+            os.killpg(player.pid, 0)
+        except ProcessLookupError:
+            return listeners_closed()
+        return False
+
+    if exited():
         return
-    kodi_action("Quit")
     try:
-        player.wait(timeout=10)
-    except subprocess.TimeoutExpired:
-        player.kill()
-        player.wait()
+        rpc("Application.Quit")
+    except (URLError, TimeoutError):
+        pass
+    for signal_to_send in (None, signal.SIGTERM, signal.SIGKILL):
+        if signal_to_send is not None:
+            try:
+                os.killpg(player.pid, signal_to_send)
+            except ProcessLookupError:
+                pass
+        try:
+            await_kodi("Kodi process group stopped", exited, timeout=8)
+            return
+        except RuntimeError:
+            if signal_to_send == signal.SIGKILL:
+                raise
 
 
 def main():
