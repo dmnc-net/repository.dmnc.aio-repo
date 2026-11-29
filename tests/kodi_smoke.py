@@ -155,7 +155,9 @@ def window_active(window):
 
 def open_repository_info(name):
     rpc("Input.Back")
-    kodi_action("ActivateWindow(AddonBrowser,addons://user/)")
+    request_until("Kodi opened the add-on browser", lambda: window_active("addonbrowser"),
+                  "ActivateWindow(AddonBrowser)")
+    select_item("My add-ons", (50, 52, 55))
     select_item("Add-on repository", (50, 52, 55))
     select_item(name, (50, 52, 55))
     await_kodi(f"Kodi information for {name}", lambda: window_active("addoninformation"))
